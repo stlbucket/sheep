@@ -1,0 +1,11 @@
+{
+  "slot": "Shepherd",
+  "aiGenerated": true,
+  "provider": "Anthropic",
+  "model": "Claude",
+  "provenance": "Built in Blender by a procedural script that an AI model (Claude) wrote; not hand-made",
+  "source": "Art/Generators/astronaut_shepherd/build.py (run with Blender 5.1), 2026-11-27",
+  "files": [
+    "Shepherd.glb"
+  ]
+}
