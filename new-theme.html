@@ -46,6 +46,10 @@ h1 { margin: 0; color: var(--ink); font-size: 22px; font-weight: 700; text-wrap:
 .pts { color: var(--ink); font-weight: 800; font-size: 17px; line-height: 1.2; }
 .time { color: var(--faint); font-size: 12.5px; }
 .off { color: var(--faint); font-size: 12.5px; }
+.who { color: var(--text); font-size: 12.5px; font-weight: 600; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .val .by { display: flex; gap: 6px; min-width: 0; }
+.rows .val .by .title { flex: none; }
+.rows .lbl { white-space: nowrap; }
 
 /* today */
 .now .game { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
@@ -100,7 +104,7 @@ body { margin: 0; }
 <body>
 
 <h1>Library card: today and three layouts</h1>
-<p class="lede">Each frame is the library popup at phone width with the same two games, drawn with the game's own theme values. The height under each name is measured from this page.</p>
+<p class="lede">Each frame is the library popup at phone width with the same two games, drawn with the game's own theme values. In A, B and C the recorded game's own result is gone: the first row is the leader of that game's board, by username. The names and their scores are made up. The height under each name is measured from this page.</p>
 
 <div class="frames">
 
@@ -130,7 +134,7 @@ body { margin: 0; }
 
 <section class="frame a">
   <h2>A. Table rows</h2>
-  <p class="note">Library, your best and the board are three aligned rows, each with its own button at the right. <code>play</code> stands alone below.</p>
+  <p class="note">The board's leader by name, your best and your place are three aligned rows. <code>board</code> is on the leader's row, <code>play</code> alone below.</p>
   <p class="tall" data-tall></p>
   <div class="box">
     <div class="head"><div class="tabs"><button class="md on">library</button><button class="md">cast</button><button class="md">credits</button></div><button class="md">close</button></div>
@@ -138,27 +142,27 @@ body { margin: 0; }
     <div class="game">
       <div class="name">Nice and Easy<small>Pasture</small></div>
       <div class="rows">
-        <span class="lbl">Library</span><div class="val"><span class="title">Trial Champion</span><span class="pts">14,454,999</span><span class="time">0:19</span></div><button class="sm">watch</button>
-        <span class="lbl">Your best</span><div class="val"><span class="title">Drover</span><span class="pts">449,700</span><span class="time">0:20</span></div><button class="sm">watch</button>
-        <span class="lbl">Board</span><div class="val"><b class="place">1 of 1</b><span class="pts">449,700</span></div><button class="sm">board</button>
+        <span class="lbl">Top</span><div class="val"><span class="by"><span class="who">shep_on_mars</span><span class="title">Trial Champion</span></span><span class="pts">12,880,450</span></div><button class="sm">board</button>
+        <span class="lbl">Yours</span><div class="val"><span class="title">Drover</span><span class="pts">449,700</span><span class="time">0:20</span></div><button class="sm">watch</button>
+        <span class="lbl">Place</span><div class="val"><b class="place">7 of 23</b><span class="pts">449,700</span></div><span></span>
       </div>
-      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="play">practice</button></div>
+      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button><button class="play">practice</button></div>
     </div>
     <div class="game">
       <div class="name">medium-1<small>Pasture</small></div>
       <div class="rows">
-        <span class="lbl">Library</span><div class="val"><span class="title">Trial Champion</span><span class="pts">8,402,923</span><span class="time">0:54</span></div><button class="sm">watch</button>
-        <span class="lbl">Your best</span><div class="val off">not played yet</div><span></span>
-        <span class="lbl">Board</span><div class="val off">no runs yet</div><button class="sm">board</button>
+        <span class="lbl">Top</span><div class="val"><span class="by"><span class="who">baa_humbug</span><span class="title">Trial Champion</span></span><span class="pts">6,120,300</span></div><button class="sm">board</button>
+        <span class="lbl">Yours</span><div class="val off">not played yet</div><span></span>
+        <span class="lbl">Place</span><div class="val off">not on the board yet</div><span></span>
       </div>
-      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="play">play</button></div>
+      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button><button class="play">play</button></div>
     </div>
   </div>
 </section>
 
 <section class="frame b">
   <h2>B. Stat strip</h2>
-  <p class="note"><code>play</code> sits beside the name. Three columns under it, each with its own small button; <code>tutorial</code> and <code>demo</code> last.</p>
+  <p class="note"><code>play</code> sits beside the name. Three columns under it: the board's leader by name, your best, your place.</p>
   <p class="tall" data-tall></p>
   <div class="box">
     <div class="head"><div class="tabs"><button class="md on">library</button><button class="md">cast</button><button class="md">credits</button></div><button class="md">close</button></div>
@@ -166,22 +170,22 @@ body { margin: 0; }
     <div class="game">
       <div class="top"><div class="name">Nice and Easy<small>Pasture</small></div><button class="play">practice</button></div>
       <div class="strip">
-        <div><span class="lbl">Library</span><span class="title">Trial Champion</span><span class="pts">14,454,999</span><span class="time">0:19</span></div>
+        <div><span class="lbl">Top</span><span class="who">shep_on_mars</span><span class="title">Trial Champion</span><span class="pts">12,880,450</span></div>
         <div><span class="lbl">Your best</span><span class="title">Drover</span><span class="pts">449,700</span><span class="time">0:20</span></div>
-        <div><span class="lbl">Board</span><b class="place">1 of 1</b><span class="pts">449,700</span></div>
-        <button class="sm">watch</button><button class="sm">watch</button><button class="sm">board</button>
+        <div><span class="lbl">Your place</span><b class="place">7 of 23</b><span class="pts">449,700</span></div>
+        <button class="sm">board</button><button class="sm">watch</button><span></span>
       </div>
-      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button></div>
+      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button></div>
     </div>
     <div class="game">
       <div class="top"><div class="name">medium-1<small>Pasture</small></div><button class="play">play</button></div>
       <div class="strip">
-        <div><span class="lbl">Library</span><span class="title">Trial Champion</span><span class="pts">8,402,923</span><span class="time">0:54</span></div>
+        <div><span class="lbl">Top</span><span class="who">baa_humbug</span><span class="title">Trial Champion</span><span class="pts">6,120,300</span></div>
         <div><span class="lbl">Your best</span><span class="off">not played yet</span></div>
-        <div><span class="lbl">Board</span><span class="off">no runs yet</span></div>
-        <button class="sm">watch</button><span></span><button class="sm">board</button>
+        <div><span class="lbl">Your place</span><span class="off">not on it yet</span></div>
+        <button class="sm">board</button><span></span><span></span>
       </div>
-      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button></div>
+      <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button></div>
     </div>
   </div>
 </section>
@@ -195,30 +199,30 @@ body { margin: 0; }
     <p class="rule">One scored run a day on each game. Your last score stands on its board, even when it is lower.</p>
     <div class="game">
       <div class="line">
-        <button class="open" id="c-open-1" aria-expanded="false" aria-controls="c-more-1"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="name">Nice and Easy<small>Pasture · <b>1 of 1</b> · <i>449,700</i></small></span></button>
+        <button class="open" id="c-open-1" aria-expanded="false" aria-controls="c-more-1"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="name">Nice and Easy<small>Pasture · <b>7 of 23</b> · <i>449,700</i></small></span></button>
         <button class="play">practice</button>
       </div>
       <div class="more" id="c-more-1" hidden>
         <div class="rows">
-          <span class="lbl">Library</span><div class="val"><span class="title">Trial Champion</span><span class="pts">14,454,999</span><span class="time">0:19</span></div><button class="sm">watch</button>
-          <span class="lbl">Your best</span><div class="val"><span class="title">Drover</span><span class="pts">449,700</span><span class="time">0:20</span></div><button class="sm">watch</button>
-          <span class="lbl">Board</span><div class="val"><b class="place">1 of 1</b><span class="pts">449,700</span></div><button class="sm">board</button>
+          <span class="lbl">Top</span><div class="val"><span class="by"><span class="who">shep_on_mars</span><span class="title">Trial Champion</span></span><span class="pts">12,880,450</span></div><button class="sm">board</button>
+          <span class="lbl">Yours</span><div class="val"><span class="title">Drover</span><span class="pts">449,700</span><span class="time">0:20</span></div><button class="sm">watch</button>
+          <span class="lbl">Place</span><div class="val"><b class="place">7 of 23</b><span class="pts">449,700</span></div><span></span>
         </div>
-        <div class="foot"><button class="md">tutorial</button><button class="md">demo</button></div>
+        <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button></div>
       </div>
     </div>
     <div class="game">
       <div class="line">
-        <button class="open" id="c-open-2" aria-expanded="true" aria-controls="c-more-2"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="name">medium-1<small>Pasture · no runs yet</small></span></button>
+        <button class="open" id="c-open-2" aria-expanded="true" aria-controls="c-more-2"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg><span class="name">medium-1<small>Pasture · not on the board yet</small></span></button>
         <button class="play">play</button>
       </div>
       <div class="more" id="c-more-2">
         <div class="rows">
-          <span class="lbl">Library</span><div class="val"><span class="title">Trial Champion</span><span class="pts">8,402,923</span><span class="time">0:54</span></div><button class="sm">watch</button>
-          <span class="lbl">Your best</span><div class="val off">not played yet</div><span></span>
-          <span class="lbl">Board</span><div class="val off">no runs yet</div><button class="sm">board</button>
+          <span class="lbl">Top</span><div class="val"><span class="by"><span class="who">baa_humbug</span><span class="title">Trial Champion</span></span><span class="pts">6,120,300</span></div><button class="sm">board</button>
+          <span class="lbl">Yours</span><div class="val off">not played yet</div><span></span>
+          <span class="lbl">Place</span><div class="val off">not on the board yet</div><span></span>
         </div>
-        <div class="foot"><button class="md">tutorial</button><button class="md">demo</button></div>
+        <div class="foot"><button class="md">tutorial</button><button class="md">demo</button><button class="md">watch</button></div>
       </div>
     </div>
   </div>
