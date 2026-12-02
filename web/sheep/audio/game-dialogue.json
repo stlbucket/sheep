@@ -80,6 +80,18 @@
       "text": "Shove!"
     },
     {
+      "context": "Command: stay_there (the arcade pad's stay there, and a tutorial's): the dog holds the spot on his feet",
+      "key": "Shepherd.Command.StayThere",
+      "speaker": "Shepherd",
+      "text": "Stay there."
+    },
+    {
+      "context": "Command: steady (the arcade pad's Easy pressed again, the shepherd pad's Steady): slower still",
+      "key": "Shepherd.Command.Steady",
+      "speaker": "Shepherd",
+      "text": "Steady."
+    },
+    {
       "context": "Command pad button: that'll do. Delivery (bucket, 2026-11-19): male Scottish accent. Delivered with pride in a job well done; the dog will know he is to go to his spot.",
       "key": "Shepherd.Command.ThatllDo",
       "speaker": "Shepherd",
