@@ -46,7 +46,14 @@ self.onmessage = (ev) => {
       onRuntimeInitialized: () => {
         try {
           kws = self.createKws(self.Module, m.config);
-          self.postMessage({ type: 'ready' });
+          // what this thread fetched, for the diagnostics row: the page cannot see a worker's downloads
+          let fetched = [];
+          try {
+            fetched = self.performance.getEntriesByType('resource').map((e) => ({ name: e.name, transferSize: e.transferSize, encodedBodySize: e.encodedBodySize, decodedBodySize: e.decodedBodySize }));
+          } catch (e) {
+            // a browser that lists none: the row says so
+          }
+          self.postMessage({ type: 'ready', fetched });
         } catch (e) {
           failed(e);
         }
