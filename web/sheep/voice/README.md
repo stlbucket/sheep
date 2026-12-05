@@ -1,6 +1,6 @@
 # The command recogniser
 
-What `test recogniser` in the diagnostics popup fetches (`src/voice/recogniser.ts`, `docs/plan-voice.md`). Nothing here is loaded by the game until then. Built by `scripts/voice-build.sh`, 2026-12-04.
+What the settings' `voice commands` switch and `test recogniser` in the diagnostics popup fetch (`src/voice/recogniser.ts`, `docs/plan-voice.md`). Nothing here is loaded by the game until one of them is used. Built by `scripts/voice-build.sh`, 2026-12-04.
 
 | File | What | From | Licence |
 |---|---|---|---|
@@ -8,5 +8,7 @@ What `test recogniser` in the diagnostics popup fetches (`src/voice/recogniser.t
 | `sherpa-onnx-kws.js` | The spotter's own script for a page, unchanged | the same, `wasm/kws/` | Apache-2.0 |
 | `sherpa-onnx-wasm-kws-main.data` | The model, as the runtime's file system: `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01`, its 8-bit encoder, decoder and joiner, and `tokens.txt` | the `kws-models` release of sherpa-onnx; trained on GigaSpeech with icefall | Apache-2.0 |
 | `tokens.txt` | The model's vocabulary again, for `src/voice/phrases.test.ts` | the same model | Apache-2.0 |
+
+| `kws-worker.js` | Ours: the worker the spotter runs in, so that hearing a command never holds the game's drawing | this repo | the game's own |
 
 The `.wasm` and `.data` are in Git LFS.
