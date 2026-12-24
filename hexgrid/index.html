@@ -16,11 +16,11 @@
   #bar { position: fixed; left: 0; right: 0; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px;
     padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
     background: #111; border-bottom: 1px solid rgba(255,255,255,.18); }
-  #ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; }
+  #ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; }
   .opt { display: flex; align-items: center; gap: 8px; padding: 0 9px; }
   .opt span { flex: none; width: 62px; }
   .opt input { flex: 1; min-width: 0; margin: 0; height: 22px; accent-color: #8cc4ff; touch-action: none; }
-  .opt output { flex: none; width: 32px; text-align: right; }
+  .opt output { flex: none; width: 36px; text-align: right; }
   .opt select { font: inherit; color: inherit; background: #20252d; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 3px 6px; }
   #zoom { min-width: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box;
     padding: 3px 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
@@ -37,6 +37,7 @@
 <div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
+<label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="10" step="0.5" value="1"><output id="enclaveOut">1%</output></label>
 </div></div>
 <script>
 (() => {
@@ -55,6 +56,7 @@
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
   let NF = 4;             // how many factions, 2 to 6
+  let ENCLAVE = 1;        // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
   const COLORS = { empty: '#20252d', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
   // road colors l1..l6: each faction's color lightened toward white
@@ -120,7 +122,7 @@
     const cut = siteList.map(s => s.reach).sort((a, b) => a - b)[Math.floor(siteList.length * (1 - NEUTRAL / 100))];
     for (const s of siteList) {
       if (s.reach > cut) s.owner = 0;
-      if (hashRaw(s.i, s.j, 46) % 1000 < 12) s.owner = 1 + hashRaw(s.i, s.j, 47) % NF; // enclave
+      if (hashRaw(s.i, s.j, 46) % 1000 < ENCLAVE * 10) s.owner = 1 + hashRaw(s.i, s.j, 47) % NF; // enclave
       owners.set(okey(s.i, s.j), s.owner);
     }
   }
@@ -433,15 +435,17 @@
   });
 
   // Board settings: change either and the factions and roads are dealt again on the same circles.
-  const factionsSel = document.getElementById('factions'), neutralRange = document.getElementById('neutral');
+  const factionsSel = document.getElementById('factions'), neutralRange = document.getElementById('neutral'), enclaveRange = document.getElementById('enclave');
   function applySettings() {
-    NF = +factionsSel.value; NEUTRAL = +neutralRange.value;
+    NF = +factionsSel.value; NEUTRAL = +neutralRange.value; ENCLAVE = +enclaveRange.value;
+    document.getElementById('enclaveOut').textContent = ENCLAVE + '%';
     document.getElementById('neutralOut').textContent = NEUTRAL + '%';
     regenerate();
     select(null);
   }
   factionsSel.addEventListener('change', applySettings);
   neutralRange.addEventListener('input', applySettings);
+  enclaveRange.addEventListener('input', applySettings);
 
   // Click or drag on the overview to look at that part of the board.
   function miniGo(e) {
