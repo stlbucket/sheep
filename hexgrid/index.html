@@ -35,7 +35,7 @@
   const MAX_SIZE = 300;   // largest hex radius, CSS pixels
   let minSize = 1.5;      // smallest: at this zoom the screen shows one sixteenth of the board
 
-  // The board is finite: four screens wide and four tall at the furthest zoom-out, fixed when the page loads.
+  // The board is finite and square: sixteen times the area the screen shows at the furthest zoom-out, fixed when the page loads.
   // Measured in hex radii, centered on hex 0,0.
   let BW = 0, BH = 0;
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
@@ -154,9 +154,9 @@
     const first = w === 0;
     const nw = window.innerWidth, nh = window.innerHeight;
     if (first) {
-      BW = 4 * nw / minSize; BH = 4 * nh / minSize;
+      BW = BH = 4 * Math.sqrt(nw * nh) / minSize; // square, sixteen times the screen's area
       ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
-      const m = 110 / Math.max(BW, BH);
+      const m = 96 / Math.max(BW, BH);
       mini.style.width = Math.round(BW * m) + 'px'; mini.style.height = Math.round(BH * m) + 'px';
     }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
