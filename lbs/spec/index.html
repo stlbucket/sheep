@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LBS step one spec</title>
+<meta name="claude:search" content="Specification for the first build of LBS, a game prototype played on a random 3D structure of twelve-sided solids joined by twisting pentagon tubes. It lists the screens, the structure rules, the touch, mouse and keyboard navigation, the look, the phone-app behaviour and the acceptance checks. A plain single-column reading page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one reading column, phone first; numbered sections; a pentagon motif marks the status strip. */
+:root {
+  --bg: #eef1f6;
+  --surface: #ffffff;
+  --ink: #161b2e;
+  --muted: #56607a;
+  --line: #d3d9e6;
+  --accent: #0f6e8c;
+  --accent-soft: #dcedf3;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1320; --surface: #181d2e; --ink: #e8ecf6; --muted: #9aa4bd;
+    --line: #2b3350; --accent: #6cc6e0; --accent-soft: #17303b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1320; --surface: #181d2e; --ink: #e8ecf6; --muted: #9aa4bd;
+  --line: #2b3350; --accent: #6cc6e0; --accent-soft: #17303b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 17px/1.55 var(--body); }
+main { max-width: 42rem; margin: 0 auto; padding: 28px 18px 64px; display: flex; flex-direction: column; gap: 22px; }
+header { display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font: 500 13px/1 var(--mono); color: var(--accent); letter-spacing: .04em; }
+h1 { font: 800 clamp(2rem, 8vw, 2.9rem)/1.05 var(--display); margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); }
+.status { display: flex; gap: 12px; align-items: center; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 15px; }
+.status svg { flex: none; width: 30px; height: 30px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 16px; }
+h2 { font: 600 1.25rem/1.2 var(--display); margin: 0 0 10px; display: flex; gap: 10px; align-items: baseline; text-wrap: balance; }
+h2 .n { font: 500 13px/1 var(--mono); color: var(--accent); }
+ul { margin: 0; padding-left: 1.15em; display: flex; flex-direction: column; gap: 7px; }
+p { margin: 0 0 8px; }
+b, strong { font-weight: 600; }
+.term { font-weight: 600; }
+.tablewrap { overflow-x: auto; margin: 0 -4px; }
+table { border-collapse: collapse; width: 100%; min-width: 30rem; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.2 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+tr:last-child td { border-bottom: 0; }
+.note { color: var(--muted); font-size: 15px; margin-top: 10px; }
+.terms { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.terms div { border-left: 3px solid var(--accent); padding-left: 12px; }
+.terms dt { font-weight: 600; }
+.terms dd { margin: 0; color: var(--muted); font-size: 15.5px; }
+dl { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">SPEC 0001 · 23 DEC 2026</div>
+    <h1>LBS step one: the Structure viewer</h1>
+    <p class="lede">A full-screen page at function-bucket.com/lbs/ that forms a random Structure and lets you look around it on a phone. No game rules yet.</p>
+    <div class="status">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><polygon points="16,2 29.3,11.7 24.2,27.3 7.8,27.3 2.7,11.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="color:var(--accent)"/></svg>
+      <span><b>Approved and built.</b> The build is at <a href="../" style="color:inherit">function-bucket.com/lbs</a>.</span>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">01</span>Words we agreed</h2>
+    <dl class="terms">
+      <div><dt>Structure</dt><dd>The whole field of play: every Node and Edge of one game, formed at random as one connected body.</dd></div>
+      <div><dt>Node</dt><dd>One solid shaped like a twelve-sided die. All Nodes share one size and one orientation.</dd></div>
+      <div><dt>Face</dt><dd>One of a Node's 12 pentagon sides. Open, or carrying exactly one Edge.</dd></div>
+      <div><dt>Edge</dt><dd>A pentagon tube joining a Face to the facing Face of another Node. It turns a tenth of a turn along its length to fit both.</dd></div>
+      <div><dt>Loop</dt><dd>A closed ring of Nodes and Edges: a route back to where you started without retracing an Edge.</dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>Screens</h2>
+    <ul>
+      <li><b>Landing:</b> the name "LBS", one large <b>Enter</b> button, a small "add to home screen" hint, and a small build number.</li>
+      <li><b>Viewer:</b> the Structure fills the screen. Three small corner buttons: <b>Back</b>, <b>New</b> (form another Structure) and <b>Fullscreen</b>. Nothing else on screen.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>The Structure</h2>
+    <ul>
+      <li>About 40 Nodes.</li>
+      <li>Edges run in only 6 directions, the 6 pairs of opposite Faces.</li>
+      <li>Two Node-to-Node spacings, short and long, in golden ratio (1 : 1.618). This is what lets Loops close with twelve-sided Nodes; the smallest Loop has 4 Edges.</li>
+      <li>Each Node carries 1 to 4 Edges.</li>
+      <li>Every Structure has at least 3 Loops.</li>
+      <li>No Node overlaps another, and no Edge passes through a Node or another Edge.</li>
+      <li>Formed from a seed kept in the address: the same address always shows the same Structure. <b>New</b> picks a fresh seed.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">04</span>Navigation</h2>
+    <p>Orbit only in this step.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Action</th><th>Touch</th><th>Mouse</th><th>Keyboard</th></tr></thead>
+        <tbody>
+          <tr><td>Rotate</td><td>one-finger drag</td><td>left drag</td><td>arrow keys</td></tr>
+          <tr><td>Zoom</td><td>pinch</td><td>wheel</td><td>+ and -</td></tr>
+          <tr><td>Pan</td><td>two-finger drag</td><td>right drag</td><td>shift + arrows</td></tr>
+          <tr><td>Centre on a Node</td><td>tap it</td><td>click it</td><td>none</td></tr>
+          <tr><td>Show whole Structure</td><td>double tap empty space</td><td>double click empty space</td><td>0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul style="margin-top:12px">
+      <li>Tapping a Node glides the camera so that Node becomes the pivot.</li>
+      <li>Zoom runs from the whole Structure in view down to one Node filling the screen.</li>
+    </ul>
+    <p class="note">Free-fly and travel inside Edges come in later steps.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">05</span>Look</h2>
+    <ul>
+      <li>Dark space background.</li>
+      <li>Nodes are solid and faceted, lit so each flat Face reads, with bright outlined rims.</li>
+      <li>Edges are slightly translucent tubes, so the twist and what lies behind stay visible.</li>
+      <li>One accent colour, used for the Node you are centred on.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">06</span>Phone app</h2>
+    <ul>
+      <li>Installs to the home screen, opens full-screen, any orientation.</li>
+      <li>Works offline after the first visit.</li>
+      <li>Updates itself the next time it is opened after a new build is published.</li>
+      <li>The build number on Landing tells you which build you are looking at.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">07</span>Build and publish</h2>
+    <ul>
+      <li>Vite + three.js + TypeScript, same as the sheep game.</li>
+      <li>Structure forming is tested automatically: connected, no overlaps, at least 3 Loops, same seed gives the same Structure.</li>
+      <li>I check each build in a temporary local preview with phone-sized screenshots before handing it over.</li>
+      <li>A copy script puts the build into a top-level <b>lbs/</b> folder of the site repo. Committing and pushing that repo is your step.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">08</span>Done when</h2>
+    <ul>
+      <li>function-bucket.com/lbs/ shows Landing, and one tap on Enter shows a Structure.</li>
+      <li>On a phone, drag, pinch, two-finger pan and tap-to-centre all work smoothly with 40 Nodes.</li>
+      <li>New gives a different Structure; reloading the address gives the same one.</li>
+      <li>The page installs to the home screen and opens with no network.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">09</span>Not in this step</h2>
+    <p style="margin:0">Game rules, players, anything that lives on a Node or moves along an Edge, free-fly and in-Edge travel, sound, settings.</p>
+  </section>
+</main>
+</body>
+</html>

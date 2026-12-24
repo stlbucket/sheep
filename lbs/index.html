@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>LBS</title>
+<meta name="description" content="LBS: look around a random structure of twelve-sided Nodes." />
+<meta name="theme-color" content="#070a14" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="LBS" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <script type="module" crossorigin src="./assets/index-yLNKO_ql.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CeFPU86a.css">
+</head>
+<body>
+<main id="landing" class="view">
+  <svg class="mark" viewBox="0 0 200 200" aria-hidden="true" fill="none" stroke-linejoin="round">
+    <polygon points="100,8 154.1,25.6 187.5,71.6 187.5,128.4 154.1,174.4 100,192 45.9,174.4 12.5,128.4 12.5,71.6 45.9,25.6" stroke="#c4e6ff" stroke-width="3" fill="#3f5f9a" fill-opacity="0.35"/>
+    <polygon points="100,46 151.4,83.3 131.7,143.7 68.3,143.7 48.6,83.3" stroke="#ffa53a" stroke-width="3" fill="#ffa53a" fill-opacity="0.16"/>
+    <path d="M100 46V8M151.4 83.3L187.5 71.6M131.7 143.7L154.1 174.4M68.3 143.7L45.9 174.4M48.6 83.3L12.5 71.6" stroke="#c4e6ff" stroke-width="3"/>
+  </svg>
+  <h1>LBS</h1>
+  <button id="enter" type="button">ENTER</button>
+  <p id="hint" class="small">To install, use your browser's share or menu button, then "Add to Home Screen".</p>
+  <button id="install" type="button" hidden>Install app</button>
+  <div id="build"></div>
+</main>
+<div id="viewer" class="view" hidden>
+  <canvas id="scene" tabindex="0" aria-label="The Structure. Drag to rotate, pinch to zoom, tap a Node to centre on it."></canvas>
+  <button id="back" class="corner" type="button" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="new" class="corner" type="button" aria-label="New Structure" title="New Structure"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></button>
+  <button id="fullscreen" class="corner" type="button" aria-label="Fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
