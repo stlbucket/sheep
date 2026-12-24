@@ -36,9 +36,10 @@
   const MAX_SIZE = 300;   // largest hex radius, CSS pixels
   let minSize = 1.5;      // smallest: at this zoom the screen shows one sixteenth of the board
 
-  // The board is finite and square: sixteen times the area the screen shows at the furthest zoom-out, fixed when the page loads.
-  // Measured in hex radii, centered on hex 0,0.
-  let BW = 0, BH = 0;
+  // The board is finite, square and the same size on every device, so phone and desktop play the same board.
+  // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
+  // which holds about 1,000 circles.
+  const BW = 555, BH = 555;
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const COLORS = { empty: '#20252d', circle: '#1f5fd6', road: '#8cc4ff' };
@@ -160,7 +161,6 @@
     const nw = window.innerWidth, nh = Math.max(50, window.innerHeight - topOff);
     canvas.style.top = topOff + 'px'; canvas.style.height = nh + 'px';
     if (first) {
-      BW = BH = 4 * Math.sqrt(nw * nh) / minSize; // square, sixteen times the screen's area
       ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
     }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
