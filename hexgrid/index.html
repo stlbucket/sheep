@@ -102,8 +102,26 @@
   const siteList = [];            // every circle on the board: {i, j, x, y, owner}
   const owners = new Map();
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
+  const caps = [];                // each faction's seat of power: {x, y, w}
+  const capitals = new Set();     // the circle each faction has as its capital city
+  const RING2 = [];               // the twelve hexes two steps out from a center
+  for (let dq = -2; dq <= 2; dq++) for (let dr = -2; dr <= 2; dr++) if (dist(dq, dr, 0, 0) === 2) RING2.push([dq, dr]);
+  // The capital is the faction's own circle nearest its seat of power; it is drawn one ring bigger.
+  function pickCapitals() {
+    capitals.clear();
+    caps.forEach((c, k) => {
+      let best = null, bd = Infinity;
+      for (const s of siteList) {
+        if (s.owner !== k + 1) continue;
+        const d = Math.hypot(s.x - c.x, s.y - c.y);
+        if (d < bd) { bd = d; best = s; }
+      }
+      if (best) { capitals.add(okey(best.i, best.j)); best.capital = true; }
+    });
+  }
   function assignOwners() {
-    const turn = unit(0, 0, 30) * Math.PI * 2, caps = [];
+    const turn = unit(0, 0, 30) * Math.PI * 2;
+    caps.length = 0;
     for (let k = 0; k < NF; k++) {
       const ang = turn + (k + (unit(k, 0, 31) - .5) * .45) * 2 * Math.PI / NF, rad = BW * (.25 + .12 * unit(k, 0, 32));
       caps.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, w: .65 + .8 * unit(k, 0, 33) });
@@ -194,6 +212,7 @@
     siteList.length = 0; owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
     assignOwners();
     buildRoads();
+    pickCapitals();
   }
   regenerate();
 
@@ -210,7 +229,7 @@
   function cellAt(q, r) {
     const i = Math.round(q / SPACING), j = Math.round(r / SPACING);
     const d = dist(q, r, i * SPACING, j * SPACING);
-    if (d <= 1 && hasCircle(i, j)) return { type: d === 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
+    if (d <= 2 && capitals.has(okey(i, j)) || d <= 1 && hasCircle(i, j)) return { capital: capitals.has(okey(i, j)), type: d === 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
     const mq = mod(q, SPACING), mr = mod(r, SPACING);
     if (mq === 0 && mr === 0) { const t = usedThrough.get(okey(i, j)); return t === undefined ? null : roadCell(segment(t, i, j), q, r); }
     if (mr === 0) return roadCell(segment(0, Math.floor(q / SPACING), r / SPACING), q, r);
@@ -248,7 +267,7 @@
       const cell = cellAt(hex.q, hex.r);
       const type = cell ? cell.type : 'empty';
       const what = !cell ? 'empty'
-        : cell.circle ? `${FACTIONS[cell.owner]} circle ${cell.site.join(',')}${cell.center ? ' (center)' : ''}`
+        : cell.circle ? `${FACTIONS[cell.owner]} ${cell.capital ? 'capital' : 'circle'} ${cell.site.join(',')}${cell.center ? ' (center)' : ''}`
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
       info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
@@ -318,6 +337,14 @@
       mctx.fillStyle = COLORS['c' + s.owner];
       mctx.fillRect((s.x + BW / 2) * k - dot / 2, (s.y + BH / 2) * k - dot / 2, dot, dot);
     }
+    // capitals: a bigger dot with a white rim
+    for (const s of siteList) {
+      if (!s.capital) continue;
+      const cx = (s.x + BW / 2) * k, cy = (s.y + BH / 2) * k;
+      mctx.beginPath(); mctx.arc(cx, cy, dot * 2, 0, Math.PI * 2);
+      mctx.fillStyle = COLORS['c' + s.owner]; mctx.fill();
+      mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.2; mctx.stroke();
+    }
     mctx.strokeStyle = 'rgba(255,255,255,.14)'; mctx.lineWidth = 1;
     mctx.beginPath();
     for (let n = 1; n < 4; n++) {
@@ -379,6 +406,7 @@
             addHex(pc, q + 1, r); addHex(pc, q - 1, r);
             addHex(pc, q, r + 1); addHex(pc, q, r - 1);
             addHex(pc, q + 1, r - 1); addHex(pc, q - 1, r + 1);
+            if (capitals.has(okey(i, j))) for (const [dq, dr] of RING2) addHex(pc, q + dq, r + dr);
           }
           for (let axis = 0; axis < 3; axis++) {
             const road = segment(axis, i, j);
