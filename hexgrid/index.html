@@ -16,16 +16,16 @@
   #bar { position: fixed; left: 0; right: 0; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px;
     padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
     background: #111; border-bottom: 1px solid rgba(255,255,255,.18); }
-  #ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; }
-  .opt { display: flex; align-items: center; gap: 8px; padding: 0 9px; }
-  .opt span { flex: none; width: 62px; }
-  .opt input { flex: 1; min-width: 0; margin: 0; height: 22px; accent-color: #8cc4ff; touch-action: none; }
-  .opt output { flex: none; width: 36px; text-align: right; }
-  .opt select { font: inherit; color: inherit; background: #20252d; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 3px 6px; }
+  #ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: #cfd8e6; font: 11px/1 ui-monospace, Menlo, monospace; }
+  .opt { display: flex; align-items: center; gap: 6px; padding: 0 9px; height: 18px; }
+  .opt span { flex: none; width: 52px; }
+  .opt input { flex: 1; min-width: 0; margin: 0; height: 18px; accent-color: #8cc4ff; touch-action: none; }
+  .opt output { flex: none; width: 32px; text-align: right; }
+  .opt select { font: inherit; color: inherit; background: #20252d; border: 1px solid rgba(255,255,255,.25); border-radius: 5px; padding: 0 6px; height: 18px; }
   #zoom { min-width: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box;
-    padding: 3px 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
-    color: #cfd8e6; font: 14px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
-  #zoom input { flex: 1; min-width: 0; margin: 0; height: 22px; accent-color: #8cc4ff; touch-action: none; }
+    padding: 0 9px; height: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
+    color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
+  #zoom input { flex: 1; min-width: 0; margin: 0; height: 16px; accent-color: #8cc4ff; touch-action: none; }
   #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
 </style>
 </head>
@@ -35,6 +35,8 @@
 <div id="bar"><canvas id="mini" aria-label="Board overview"></canvas>
 <div id="ctl">
 <div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div>
+<label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="555"><output id="boardOut"></output></label>
+<label class="opt"><span>Nodes</span><input id="nodes" type="range" min="15" max="95" step="5" value="55"><output id="nodesOut"></output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="1"><output id="enclaveOut">1%</output></label>
@@ -51,7 +53,8 @@
   // The board is finite, square and the same size on every device, so phone and desktop play the same board.
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
   // which holds about 1,000 circles.
-  const BW = 555, BH = 555;
+  let BW = 555, BH = 555;  // the Board slider changes these
+  let DENSITY = 55;        // percent of lattice sites that hold a node; the Nodes slider changes it
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
@@ -94,7 +97,7 @@
   const unit = (a, b, salt) => hashRaw(a, b, salt) / 4294967296; // 0 to 1
   // a site counts only if its whole circle fits on the board
   const siteOnBoard = (i, j) => Math.abs(SQRT3 * SPACING * (i + j / 2)) <= BW / 2 - 3 && Math.abs(1.5 * SPACING * j) <= BH / 2 - 3;
-  const hasCircle = (i, j) => siteOnBoard(i, j) && hash(i, j, 1) < 55;
+  const hasCircle = (i, j) => siteOnBoard(i, j) && hash(i, j, 1) < DENSITY;
   // An empty site lets a road through in at most one direction. That is what rules out crossings:
   // roads can only meet at a site, and a site is either a circle or a single through-road.
   const through = (i, j) => { if (!siteOnBoard(i, j)) return -1; const h = hash(i, j, 2); return h < 27 ? 0 : h < 54 ? 1 : h < 81 ? 2 : -1; };
@@ -360,7 +363,7 @@
     mctx.fillStyle = '#171b21';
     mctx.fillRect(0, 0, mw, mh);
     // every circle as a dot in its owner's color
-    const dot = Math.max(1.4, mw / 60);
+    const dot = Math.max(.8, mw / 60 * Math.min(1.5, 555 / BW));
     for (const s of siteList) {
       mctx.fillStyle = COLORS['c' + s.owner];
       mctx.fillRect((s.x + BW / 2) * k - dot / 2, (s.y + BH / 2) * k - dot / 2, dot, dot);
@@ -519,16 +522,33 @@
 
   // Board settings: change either and the factions and roads are dealt again on the same circles.
   const factionsSel = document.getElementById('factions'), neutralRange = document.getElementById('neutral'), enclaveRange = document.getElementById('enclave');
+  const boardRange = document.getElementById('board'), nodesRange = document.getElementById('nodes');
+  function showCounts() {
+    document.getElementById('boardOut').textContent = Math.round(BW / SQRT3); // hexes across
+    document.getElementById('nodesOut').textContent = siteList.length;
+  }
   function applySettings() {
+    DENSITY = +nodesRange.value;
+    if (+boardRange.value !== BW) { // new board size: start again from the whole board
+      BW = BH = +boardRange.value;
+      minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
+      size = minSize; ox = w / 2; oy = h / 2;
+      syncSlider();
+    }
     NF = +factionsSel.value; NEUTRAL = +neutralRange.value; ENCLAVE = +enclaveRange.value;
     document.getElementById('enclaveOut').textContent = ENCLAVE + '%';
     document.getElementById('neutralOut').textContent = NEUTRAL + '%';
     regenerate();
+    showCounts();
     select(null);
+    requestDraw();
   }
   factionsSel.addEventListener('change', applySettings);
   neutralRange.addEventListener('input', applySettings);
   enclaveRange.addEventListener('input', applySettings);
+  boardRange.addEventListener('input', applySettings);
+  nodesRange.addEventListener('input', applySettings);
+  showCounts();
 
   // Click or drag on the overview to look at that part of the board.
   function miniGo(e) {
