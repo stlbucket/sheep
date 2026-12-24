@@ -47,6 +47,9 @@
   #tris svg { width: 100%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
   #tris text { fill: #cfd8e6; font: 10px ui-monospace, Menlo, monospace; }
   #btns { display: flex; gap: 8px; padding-top: 6px; }
+  /* settings sits below the header and is see-through, so the board and overview show the effect of each change */
+  #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
+  #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
   #settings .opt { height: 44px; padding: 0; gap: 10px; font-size: 14px; max-width: 520px; }
   #settings .opt span { width: 76px; }
   #settings .opt input { height: 30px; }
@@ -84,7 +87,6 @@
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="1"><output id="enclaveOut">1%</output></label>
-<p class="dim">Board is hexes across; Nodes is how many settlements that deals. Any change deals the board again.</p>
 </div></div>
 <div class="sheet" id="list"><header><h3>Settlements</h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body"><div id="facPick"></div><div class="dim" id="listCount"></div><div id="rows"></div></div></div>
@@ -167,11 +169,19 @@
     const order = NAMES.map((_, k) => k);
     for (let k = order.length - 1; k > 0; k--) { const m = hashRaw(k, 0, 90) % (k + 1); [order[k], order[m]] = [order[m], order[k]]; }
     siteAt.clear();
+    const used = new Set();
     siteList.forEach((s, n) => {
-      s.name = PREFIX[Math.floor(n / NAMES.length) % PREFIX.length] + NAMES[order[n % NAMES.length]];
+      const base = NAMES[order[n % NAMES.length]];
+      let name = base;
+      // past the end of the list: a prefix, a different one each time round
+      for (let t = 0; used.has(name) && t < PREFIX.length; t++) name = PREFIX[1 + (hashRaw(n, t, 91) + t) % (PREFIX.length - 1)] + base;
+      used.add(name);
+      s.name = name;
       siteAt.set(okey(s.i, s.j), s);
     });
   }
+  let focus = null;                // the settlement picked from the list, ringed on the map
+  let labelOrder = [];             // settlements, biggest first, for drawing names
   const nameOf = (s) => renamed.get(okey(s.i, s.j)) || s.name;
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
@@ -179,6 +189,7 @@
   // promoted at random so that on average there is one city (two rings) per five villages and
   // one metro (three rings) per five cities. Each faction also has exactly one capital (four rings).
   // Neutral circles stay villages.
+  const LABEL_MIN = [4.5, 2, 0, 0]; // hex radius in pixels at which each level's names appear: villages, cities, metros, capitals
   const TIER_NAMES = ['village', 'city', 'metro', 'capital'];
   const tiers = new Map();        // circle -> 1 city, 2 metro, 3 capital
   const tierOf = (i, j) => tiers.get(okey(i, j)) || 0;
@@ -303,6 +314,8 @@
     buildRoads();
     assignTiers();
     assignNames();
+    labelOrder = siteList.slice().sort((a, b) => b.tier - a.tier);
+    focus = null;
   }
   regenerate();
 
@@ -355,7 +368,8 @@
   }
 
   function select(hex) {
-    if (selected && hex && selected.q === hex.q && selected.r === hex.r) hex = null; // same hex again closes it
+    if (selected && hex && selected.q === hex.q && selected.r === hex.r && !focus) hex = null; // same hex again closes it
+    focus = null;
     if (hex && !onBoard(hex.q, hex.r)) hex = null; // off the edge of the board
     selected = hex;
     if (hex) {
@@ -427,6 +441,7 @@
       const v = box.value.trim(), key = okey(s.i, s.j);
       if (keep) { if (v && v !== s.name) renamed.set(key, v); else renamed.delete(key); }
       span.textContent = nameOf(s); box.replaceWith(span);
+      requestDraw();
     };
     box.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); });
     box.addEventListener('blur', () => finish(true));
@@ -499,16 +514,19 @@
       row.appendChild(minis);
       row.addEventListener('click', () => {
         closeSheet(list);
-        const q = s.i * SPACING, r = s.j * SPACING;
-        ox = w / 2 - SQRT3 * size * (q + r / 2); oy = h / 2 - 1.5 * size * r; // bring it to the middle of the map
-        clampView();
-        selected = null; select({ q, r });
+        // zoom in far enough that the names one level down are showing too, then put it in the middle of the map
+        size = Math.min(maxSize, Math.max(minSize, size, LABEL_MIN[Math.max(0, s.tier - 1)] * 1.15));
+        ox = w / 2 - s.x * size; oy = h / 2 - s.y * size;
+        clampView(); syncSlider();
+        closeSheet(detail); info.style.display = 'none';
+        selected = { q: s.i * SPACING, r: s.j * SPACING }; focus = s;
+        requestDraw();
       });
       rows.appendChild(row);
     }
     openSheet(list);
   }
-  document.getElementById('openSettings').addEventListener('click', () => openSheet(settings));
+  document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
   document.getElementById('openList').addEventListener('click', showList);
   detail.querySelector('.x').addEventListener('click', () => select(null));
   settings.querySelector('.x').addEventListener('click', () => closeSheet(settings));
@@ -685,6 +703,28 @@
         ctx.fillStyle = g;
         ctx.fill(p);
       }
+    }
+    // Names under the settlements. Capitals and metros always; cities and villages as you zoom in.
+    // Bigger places are placed first and a name that would run into one already placed is left out.
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    const taken = [];
+    for (const s of labelOrder) {
+      if (size < LABEL_MIN[s.tier]) break; // the rest are smaller still
+      const x = ox + s.x * size, y = oy + s.y * size + (1.5 * (1 + s.tier) + 1) * size + 2;
+      if (x < -80 || x > w + 80 || y < -20 || y > h) continue;
+      const px = s.tier === 3 ? Math.max(11, Math.min(20, size * 2.2)) : s.tier === 2 ? Math.max(9.5, Math.min(16, size * 1.8))
+        : s.tier === 1 ? Math.max(9, Math.min(14, size * 1.5)) : Math.max(8.5, Math.min(12, size * 1.2));
+      ctx.font = `${s.tier >= 2 ? 700 : s.tier === 1 ? 600 : 400} ${px}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      const name = nameOf(s), half = ctx.measureText(name).width / 2 + 2;
+      const box = [x - half, y, x + half, y + px + 1];
+      if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+      taken.push(box);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,16,.85)'; ctx.strokeText(name, x, y);
+      ctx.fillStyle = s.owner ? shade(COLORS['c' + s.owner], .6) : '#aeb6c2'; ctx.fillText(name, x, y);
+    }
+    if (focus) { // ring round the settlement picked from the list
+      ctx.beginPath(); ctx.arc(ox + focus.x * size, oy + focus.y * size, (1.5 * (1 + focus.tier) + 1) * size + 5, 0, 2 * Math.PI);
+      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
     // border round the board, one hex radius out so it clears the ragged edge
     ctx.lineWidth = 2; ctx.strokeStyle = '#5b7da8';
