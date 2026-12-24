@@ -110,22 +110,24 @@
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
   // Settlement sizes. Every circle is a village (center plus one ring); a faction's circles are
-  // promoted at random so that on average there is one capital (two rings) per five villages and
-  // one metro (three rings) per five capitals. Neutral circles stay villages.
-  const TIER_NAMES = ['village', 'capital', 'metro'];
-  const tiers = new Map();        // circle -> 1 for a capital, 2 for a metro
+  // promoted at random so that on average there is one city (two rings) per five villages and
+  // one metro (three rings) per five cities. Each faction also has exactly one capital (four rings).
+  // Neutral circles stay villages.
+  const TIER_NAMES = ['village', 'city', 'metro', 'capital'];
+  const tiers = new Map();        // circle -> 1 city, 2 metro, 3 capital
   const tierOf = (i, j) => tiers.get(okey(i, j)) || 0;
-  const OUTER = [[], [], [], []]; // OUTER[n]: the hexes exactly n steps out from a center
-  for (let dq = -3; dq <= 3; dq++) for (let dr = -3; dr <= 3; dr++) { const d = dist(dq, dr, 0, 0); if (d <= 3) OUTER[d].push([dq, dr]); }
+  const capitalList = [];         // the capitals, for quick lookup
+  const OUTER = [[], [], [], [], []]; // OUTER[n]: the hexes exactly n steps out from a center
+  for (let dq = -4; dq <= 4; dq++) for (let dr = -4; dr <= 4; dr++) { const d = dist(dq, dr, 0, 0); if (d <= 4) OUTER[d].push([dq, dr]); }
   function assignTiers() {
-    tiers.clear();
+    tiers.clear(); capitalList.length = 0;
     for (const s of siteList) {
       s.tier = 0;
       if (!s.owner) continue;
-      const roll = hashRaw(s.i, s.j, 80) % 31; // 25 villages : 5 capitals : 1 metro
+      const roll = hashRaw(s.i, s.j, 80) % 31; // 25 villages : 5 cities : 1 metro
       s.tier = roll === 0 ? 2 : roll <= 5 ? 1 : 0;
     }
-    // and the circle nearest each faction's seat of power is always a metro, so no faction lacks one
+    // the capital is the faction's own circle nearest its seat of power
     caps.forEach((c, k) => {
       let best = null, bd = Infinity;
       for (const s of siteList) {
@@ -133,8 +135,11 @@
         const d = Math.hypot(s.x - c.x, s.y - c.y);
         if (d < bd) { bd = d; best = s; }
       }
-      if (best) best.tier = 2;
+      if (best) { best.tier = 3; capitalList.push(best); }
     });
+    // a metro right beside a capital would touch it, so it is held to a city
+    for (const c of capitalList) for (const s of siteList)
+      if (s.tier === 2 && dist(s.i, s.j, c.i, c.j) === 1) s.tier = 1;
     for (const s of siteList) if (s.tier) tiers.set(okey(s.i, s.j), s.tier);
   }
   function assignOwners() {
@@ -245,6 +250,11 @@
   }
 
   function cellAt(q, r) {
+    // capitals reach four hexes out, halfway to the next site, so they are checked by name first
+    for (const c of capitalList) {
+      const cd = dist(q, r, c.i * SPACING, c.j * SPACING);
+      if (cd <= 4) return { tier: 3, type: cd === 0 ? 'r' + resourceOf(c.i, c.j) : 'c' + c.owner, circle: true, owner: c.owner, resource: resourceOf(c.i, c.j), site: [c.i, c.j], center: cd === 0 };
+    }
     const i = Math.round(q / SPACING), j = Math.round(r / SPACING);
     const d = dist(q, r, i * SPACING, j * SPACING);
     if (d <= 3 && hasCircle(i, j) && d <= 1 + tierOf(i, j)) return { tier: tierOf(i, j), type: d === 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
@@ -355,13 +365,13 @@
       mctx.fillStyle = COLORS['c' + s.owner];
       mctx.fillRect((s.x + BW / 2) * k - dot / 2, (s.y + BH / 2) * k - dot / 2, dot, dot);
     }
-    // capitals as a bigger dot, metros bigger still with a white rim
+    // bigger settlements as bigger dots; capitals biggest, with a white rim
     for (const s of siteList) {
       if (!s.tier) continue;
       const cx = (s.x + BW / 2) * k, cy = (s.y + BH / 2) * k;
-      mctx.beginPath(); mctx.arc(cx, cy, dot * (s.tier === 2 ? 2 : 1.2), 0, Math.PI * 2);
+      mctx.beginPath(); mctx.arc(cx, cy, dot * [0, 1, 1.5, 2.4][s.tier], 0, Math.PI * 2);
       mctx.fillStyle = COLORS['c' + s.owner]; mctx.fill();
-      if (s.tier === 2) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.2; mctx.stroke(); }
+      if (s.tier === 3) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.2; mctx.stroke(); }
     }
     mctx.strokeStyle = 'rgba(255,255,255,.14)'; mctx.lineWidth = 1;
     mctx.beginPath();
@@ -450,7 +460,7 @@
       }
     }
     for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
-    // Bigger settlements get a sheen: capitals a soft one, metros a strong one with a bright highlight.
+    // Bigger settlements get a sheen: cities a soft one, metros a strong one, capitals the strongest.
     // Villages stay flat. Each is repainted with a gradient lit from the upper left; the resource hex is left alone.
     const sx = dx * SPACING, sy = dy * SPACING;
     for (let j = Math.floor(-oy / sy) - 1; j <= Math.ceil((h - oy) / sy) + 1; j++) {
@@ -462,7 +472,8 @@
         for (let n = 1; n <= 1 + t; n++) for (const [dq, dr] of OUTER[n]) addHex(p, i * SPACING + dq, j * SPACING + dr);
         const c = COLORS['c' + ownerOf(i, j)];
         const g = ctx.createRadialGradient(x - R * .35, y - R * .4, 0, x - R * .2, y - R * .2, R * 1.45);
-        if (t === 2) { g.addColorStop(0, shade(c, .92)); g.addColorStop(.22, shade(c, .5)); g.addColorStop(.5, c); g.addColorStop(1, shade(c, -.5)); }
+        if (t === 3) { g.addColorStop(0, '#fff'); g.addColorStop(.12, shade(c, .85)); g.addColorStop(.3, shade(c, .35)); g.addColorStop(.55, c); g.addColorStop(1, shade(c, -.65)); }
+        else if (t === 2) { g.addColorStop(0, shade(c, .92)); g.addColorStop(.22, shade(c, .5)); g.addColorStop(.5, c); g.addColorStop(1, shade(c, -.5)); }
         else { g.addColorStop(0, shade(c, .5)); g.addColorStop(.45, c); g.addColorStop(1, shade(c, -.25)); }
         ctx.fillStyle = g;
         ctx.fill(p);
