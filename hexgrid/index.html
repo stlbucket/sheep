@@ -26,12 +26,24 @@
     padding: 0 9px; height: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
     color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
   #zoom input { flex: 1; min-width: 0; margin: 0; height: 16px; accent-color: #8cc4ff; touch-action: none; }
+  /* detail sheet for a village, city, metro or capital */
+  #detail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: none; box-sizing: border-box; max-height: 58vh; overflow-y: auto;
+    padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background: rgba(17,17,17,.96); color: #eee; border-top: 1px solid rgba(255,255,255,.3); box-shadow: 0 -6px 18px rgba(0,0,0,.5);
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #detail h3 { margin: 0 34px 2px 0; font: inherit; font-weight: 700; font-size: 15px; }
+  #detail .sw, #info .sw2 { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
+  #detailClose { position: absolute; right: 8px; top: 6px; width: 30px; height: 30px; padding: 0; background: none; color: #cfd8e6; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; font: 18px/1 sans-serif; }
+  #tris { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+  #tris svg { flex: 1 1 150px; max-width: 220px; min-width: 0; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  #tris text { fill: #cfd8e6; font: 10px ui-monospace, Menlo, monospace; }
   #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="info"></div>
+<div id="detail"><button id="detailClose" aria-label="Close">&times;</button><h3 id="detailTitle"></h3><div id="detailRes"></div><div id="tris"></div></div>
 <div id="bar"><canvas id="mini" aria-label="Board overview"></canvas>
 <div id="ctl">
 <div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div>
@@ -64,8 +76,8 @@
   const COLORS = { empty: '#20252d', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
   // Six resources, one per circle, shown on its center hex. Placeholder colors, picked to stay clear
   // of the faction colors and their lighter road shades.
-  const RESOURCES = ['Blue', 'Cyan', 'Lime', 'Brown', 'Navy', 'Black'];
-  Object.assign(COLORS, { r0: '#2563ff', r1: '#1fd0e0', r2: '#c4f000', r3: '#8a5a33', r4: '#1e2a78', r5: '#07090c' });
+  const RESOURCES = ['crops', 'minerals', 'drugs', 'livestock', 'oil', 'wood', 'clay'];
+  Object.assign(COLORS, { r0: '#c4f000', r1: '#1fd0e0', r2: '#ffffff', r3: '#2563ff', r4: '#07090c', r5: '#6b4423', r6: '#d98a5f' });
   // blend a #rrggbb color toward white (t > 0) or black (t < 0)
   function shade(c, t) {
     const to = t > 0 ? 255 : 0, a = Math.abs(t);
@@ -110,6 +122,7 @@
   // outright to make enclaves.
   const siteList = [];            // every circle on the board: {i, j, x, y, owner}
   const owners = new Map();
+  const bias = new Map();          // site key -> one [a, b, c] production bias per triangle
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
   // Settlement sizes. Every circle is a village (center plus one ring); a faction's circles are
@@ -175,7 +188,7 @@
     }
   }
   const ownerOf = (i, j) => owners.get(okey(i, j)) || 0;
-  const resourceOf = (i, j) => hashRaw(i, j, 70) % 6; // fixed for the map, whoever owns the circle
+  const resourceOf = (i, j) => hashRaw(i, j, 70) % RESOURCES.length; // fixed for the map, whoever owns the circle
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
   // and every faction circle has at least one road.
@@ -235,7 +248,7 @@
   const segment = (axis, i, j) => segs.get(skey(axis, i, j)) || null;
   // Same circles every time; who owns them and where the roads run follow the two settings.
   function regenerate() {
-    siteList.length = 0; owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
+    siteList.length = 0; bias.clear(); owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
     assignOwners();
     buildRoads();
     assignTiers();
@@ -303,12 +316,67 @@
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
       info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
         + (cell && cell.circle ? `<div>${sw(COLORS['r' + cell.resource])}resource: ${RESOURCES[cell.resource]}</div>` : '');
-      info.style.display = 'block';
+      info.style.display = cell && cell.circle ? 'none' : 'block';
+      if (cell && cell.circle) {
+        showDetail(cell);
+        // keep the tapped place in view above the sheet
+        const y = oy + 1.5 * size * hex.r, lim = h - detail.offsetHeight - 3 * size - 10;
+        if (y > lim) oy -= y - lim;
+      } else detail.style.display = 'none';
     } else {
       info.style.display = 'none';
+      detail.style.display = 'none';
     }
     requestDraw();
   }
+
+  // Detail sheet. Each place has one production-bias triangle per level: villages one, cities two,
+  // metros three, capitals four. A setting is three weights that add up to 1; how they are used comes later.
+  const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'lawyer', 'general'], ['musician', 'actor', 'clergy'], ['leader', 'spy', 'diplomat']];
+  const detail = document.getElementById('detail');
+  const TV = [[80, 22], [14, 122], [146, 122]]; // triangle corners in the drawing: top, bottom left, bottom right
+  const NS = 'http://www.w3.org/2000/svg';
+  function showDetail(cell) {
+    const [i, j] = cell.site, key = okey(i, j);
+    if (!bias.has(key)) bias.set(key, BIAS.map(() => [1 / 3, 1 / 3, 1 / 3]));
+    const set = bias.get(key);
+    document.getElementById('detailTitle').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} ${i},${j}`;
+    document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
+    const box = document.getElementById('tris');
+    box.textContent = '';
+    for (let n = 0; n <= cell.tier; n++) box.appendChild(triangle(BIAS[n], set[n], COLORS['c' + cell.owner]));
+    detail.style.display = 'block';
+  }
+  function triangle(names, wts, color) {
+    const el = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; return e; };
+    const svg = el('svg', { viewBox: '0 0 160 140' });
+    svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: 'rgba(255,255,255,.07)', stroke: 'rgba(255,255,255,.45)', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
+    const labels = [el('text', { x: 80, y: 13, 'text-anchor': 'middle' }), el('text', { x: 2, y: 136, 'text-anchor': 'start' }), el('text', { x: 158, y: 136, 'text-anchor': 'end' })];
+    labels.forEach(t => svg.appendChild(t));
+    const dot = el('circle', { r: 7, fill: color, stroke: '#fff', 'stroke-width': 2 });
+    svg.appendChild(dot);
+    const show = () => {
+      dot.setAttribute('cx', wts[0] * TV[0][0] + wts[1] * TV[1][0] + wts[2] * TV[2][0]);
+      dot.setAttribute('cy', wts[0] * TV[0][1] + wts[1] * TV[1][1] + wts[2] * TV[2][1]);
+      const pct = wts.map(v => Math.round(v * 100)); pct[0] = 100 - pct[1] - pct[2];
+      labels.forEach((t, k) => { t.textContent = `${names[k]} ${pct[k]}`; });
+    };
+    const move = (e) => {
+      const b = svg.getBoundingClientRect();
+      const x = (e.clientX - b.left) / b.width * 160, y = (e.clientY - b.top) / b.height * 140;
+      const [[x0, y0], [x1, y1], [x2, y2]] = TV, den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+      let a = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / den, bb = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / den, c = 1 - a - bb;
+      a = Math.max(0, a); bb = Math.max(0, bb); c = Math.max(0, c); // outside the triangle: pull back to its edge
+      const sum = a + bb + c;
+      wts[0] = a / sum; wts[1] = bb / sum; wts[2] = c / sum;
+      show();
+    };
+    svg.addEventListener('pointerdown', (e) => { e.preventDefault(); svg.setPointerCapture(e.pointerId); move(e); });
+    svg.addEventListener('pointermove', (e) => { if (svg.hasPointerCapture(e.pointerId)) move(e); });
+    show();
+    return svg;
+  }
+  document.getElementById('detailClose').addEventListener('click', () => select(null));
 
   // Keep the popup pinned to its hex: above it, or below when there is no room.
   function placeInfo() {
@@ -413,7 +481,7 @@
     const paths = { empty: new Path2D(), road: new Path2D() };
     for (let o = 1; o <= NF; o++) paths['l' + o] = new Path2D();
     for (let o = 0; o <= NF; o++) paths['c' + o] = new Path2D();
-    for (let k = 0; k < 6; k++) paths['r' + k] = new Path2D();
+    for (let k = 0; k < RESOURCES.length; k++) paths['r' + k] = new Path2D();
     const addHex = (p, q, r) => {
       const x = ox + dx * (q + r / 2), y = oy + dy * r;
       p.moveTo(x + cx[0], y + cy[0]);
