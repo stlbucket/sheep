@@ -26,33 +26,68 @@
     padding: 0 9px; height: 18px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
     color: #cfd8e6; font: 13px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
   #zoom input { flex: 1; min-width: 0; margin: 0; height: 16px; accent-color: #8cc4ff; touch-action: none; }
-  /* detail sheet for a village, city, metro or capital */
-  #detail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: none; box-sizing: border-box; max-height: 58vh; overflow-y: auto;
-    padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
-    background: rgba(17,17,17,.96); color: #eee; border-top: 1px solid rgba(255,255,255,.3); box-shadow: 0 -6px 18px rgba(0,0,0,.5);
-    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-  #detail h3 { margin: 0 34px 2px 0; font: inherit; font-weight: 700; font-size: 15px; }
-  #detail .sw, #info .sw2 { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
-  #detailClose { position: absolute; right: 8px; top: 6px; width: 30px; height: 30px; padding: 0; background: none; color: #cfd8e6; border: 1px solid rgba(255,255,255,.25); border-radius: 50%; font: 18px/1 sans-serif; }
-  #tris { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
-  #tris svg { flex: 1 1 150px; max-width: 220px; min-width: 0; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+  /* full-screen sheets: settlement detail, settings, settlement list. Same frame for all three. */
+  .sheet { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 5; display: none; flex-direction: column; background: #111; color: #eee;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sheet.open { display: flex; }
+  .sheet header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px;
+    padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));
+    border-bottom: 1px solid rgba(255,255,255,.18); }
+  .sheet h3 { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; font-size: 17px; }
+  .sheet h3 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sheet h3 input { flex: 1; min-width: 0; font: inherit; color: inherit; background: #20252d; border: 1px solid #8cc4ff; border-radius: 6px; padding: 2px 6px; }
+  .sheet .x, .ib { flex: none; width: 38px; height: 38px; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); color: #cfd8e6;
+    border: 1px solid rgba(255,255,255,.25); border-radius: 10px; font: 20px/1 sans-serif; cursor: pointer; }
+  .sheet .body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px calc(14px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
+  .dim { color: #8b95a5; }
+  #detailName { cursor: text; touch-action: manipulation; }
+  #tris { display: grid; grid-template-columns: repeat(2, minmax(0, 230px)); gap: 6px 12px; margin-top: 12px; }
+  #tris svg { width: 100%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
   #tris text { fill: #cfd8e6; font: 10px ui-monospace, Menlo, monospace; }
-  #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
+  #btns { display: flex; gap: 8px; padding-top: 6px; }
+  #settings .opt { height: 44px; padding: 0; gap: 10px; font-size: 14px; max-width: 520px; }
+  #settings .opt span { width: 76px; }
+  #settings .opt input { height: 30px; }
+  #settings .opt output { width: 44px; }
+  #settings .opt select { height: 32px; padding: 0 10px; }
+  #facPick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  #facPick button { font: inherit; color: #cfd8e6; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+  #facPick button.on { background: rgba(140,196,255,.2); border-color: #8cc4ff; color: #fff; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+  .row > svg { flex: none; width: 24px; height: 24px; }
+  .row .nm { flex: 1; min-width: 0; line-height: 1.25; }
+  .row .nm div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .nm .dim { font-size: 11px; }
+  .row .minis { flex: none; display: grid; grid-template-columns: repeat(4, 26px); gap: 3px; }
+  .row .minis svg { width: 26px; height: 24px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="info"></div>
-<div id="detail"><button id="detailClose" aria-label="Close">&times;</button><h3 id="detailTitle"></h3><div id="detailRes"></div><div id="tris"></div></div>
 <div id="bar"><canvas id="mini" aria-label="Board overview"></canvas>
 <div id="ctl">
 <div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div>
+<div id="btns">
+<button class="ib" id="openSettings" aria-label="Settings"><svg viewBox="-12 -12 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle r="7.5" stroke-width="4" stroke-dasharray="2.945 2.945"/><circle r="5" stroke-width="2.4"/></svg></button>
+<button class="ib" id="openList" aria-label="Settlements by faction"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="4" cy="6" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="4" cy="18" r="2"/><rect x="9" y="5" width="13" height="2" rx="1"/><rect x="9" y="11" width="13" height="2" rx="1"/><rect x="9" y="17" width="13" height="2" rx="1"/></svg></button>
+</div>
+</div></div>
+<div class="sheet" id="detail"><header><h3 id="detailTitle"></h3><button class="x" aria-label="Close">&times;</button></header>
+<div class="body"><div id="detailSub"></div><div id="detailRes"></div><div id="tris"></div></div></div>
+<div class="sheet" id="settings"><header><h3>Settings</h3><button class="x" aria-label="Close">&times;</button></header>
+<div class="body">
 <label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="555"><output id="boardOut"></output></label>
 <label class="opt"><span>Nodes</span><input id="nodes" type="range" min="15" max="95" step="5" value="55"><output id="nodesOut"></output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="1"><output id="enclaveOut">1%</output></label>
+<p class="dim">Board is hexes across; Nodes is how many settlements that deals. Any change deals the board again.</p>
 </div></div>
+<div class="sheet" id="list"><header><h3>Settlements</h3><button class="x" aria-label="Close">&times;</button></header>
+<div class="body"><div id="facPick"></div><div class="dim" id="listCount"></div><div id="rows"></div></div></div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -123,6 +158,21 @@
   const siteList = [];            // every circle on the board: {i, j, x, y, owner}
   const owners = new Map();
   const bias = new Map();          // site key -> one [a, b, c] production bias per triangle
+  const renamed = new Map();       // site key -> the name the player gave it
+  const siteAt = new Map();        // site key -> site
+  // Real-world place names, dealt at random. When a board has more settlements than names, later ones get a prefix.
+  const NAMES = 'Lagos|Cairo|Nairobi|Accra|Dakar|Tunis|Algiers|Rabat|Fez|Marrakesh|Tripoli|Khartoum|Kampala|Kigali|Lusaka|Harare|Maputo|Luanda|Kinshasa|Abuja|Kano|Ibadan|Bamako|Timbuktu|Niamey|Conakry|Freetown|Monrovia|Abidjan|Lome|Cotonou|Douala|Mombasa|Zanzibar|Durban|Pretoria|Windhoek|Gaborone|Asmara|Djibouti|Mogadishu|Alexandria|Luxor|Aswan|Giza|Benghazi|Oran|Tangier|Casablanca|Agadir|Tokyo|Osaka|Kyoto|Nagoya|Sapporo|Fukuoka|Kobe|Nara|Sendai|Hiroshima|Nagasaki|Seoul|Busan|Incheon|Daegu|Beijing|Shanghai|Chengdu|Wuhan|Xian|Nanjing|Hangzhou|Suzhou|Harbin|Kunming|Lhasa|Shenzhen|Guangzhou|Tianjin|Qingdao|Taipei|Kaohsiung|Manila|Cebu|Davao|Hanoi|Hue|Danang|Saigon|Bangkok|Chiang Mai|Phuket|Vientiane|Phnom Penh|Yangon|Mandalay|Jakarta|Bandung|Surabaya|Medan|Denpasar|Singapore|Malacca|Penang|Kuching|Dhaka|Chittagong|Kathmandu|Thimphu|Colombo|Kandy|Delhi|Mumbai|Kolkata|Chennai|Bangalore|Hyderabad|Pune|Jaipur|Agra|Varanasi|Lucknow|Kanpur|Nagpur|Surat|Goa|Kochi|Madurai|Mysore|Amritsar|Lahore|Karachi|Peshawar|Quetta|Multan|Kabul|Herat|Kandahar|Tashkent|Samarkand|Bukhara|Almaty|Bishkek|Dushanbe|Ashgabat|Ulaanbaatar|Tehran|Isfahan|Shiraz|Tabriz|Mashhad|Baghdad|Basra|Mosul|Erbil|Damascus|Aleppo|Beirut|Amman|Petra|Jerusalem|Haifa|Jaffa|Riyadh|Jeddah|Medina|Muscat|Doha|Dubai|Sharjah|Manama|Sanaa|Aden|Ankara|Istanbul|Izmir|Antalya|Bursa|Konya|Trabzon|Baku|Tbilisi|Yerevan|Batumi|London|Leeds|York|Bath|Bristol|Oxford|Cambridge|Dover|Durham|Chester|Exeter|Norwich|Plymouth|Brighton|Liverpool|Manchester|Sheffield|Newcastle|Nottingham|Leicester|Coventry|Cardiff|Swansea|Edinburgh|Glasgow|Aberdeen|Dundee|Inverness|Belfast|Derry|Dublin|Cork|Galway|Limerick|Paris|Lyon|Marseille|Nice|Toulouse|Bordeaux|Nantes|Lille|Rennes|Reims|Dijon|Tours|Orleans|Rouen|Calais|Avignon|Cannes|Strasbourg|Grenoble|Brussels|Bruges|Ghent|Antwerp|Liege|Amsterdam|Rotterdam|Utrecht|Leiden|Delft|Haarlem|Groningen|Berlin|Hamburg|Munich|Cologne|Frankfurt|Stuttgart|Dresden|Leipzig|Bremen|Hanover|Nuremberg|Bonn|Mainz|Heidelberg|Lubeck|Kiel|Potsdam|Vienna|Salzburg|Graz|Linz|Innsbruck|Zurich|Geneva|Basel|Bern|Lausanne|Lucerne|Lugano|Rome|Milan|Naples|Turin|Venice|Florence|Genoa|Bologna|Verona|Padua|Pisa|Siena|Parma|Modena|Ravenna|Bari|Palermo|Catania|Syracuse|Cagliari|Trieste|Madrid|Barcelona|Valencia|Seville|Granada|Cordoba|Toledo|Bilbao|Malaga|Zaragoza|Salamanca|Pamplona|Cadiz|Vigo|Lisbon|Porto|Coimbra|Faro|Braga|Athens|Sparta|Corinth|Thebes|Patras|Heraklion|Rhodes|Nicosia|Valletta|Copenhagen|Aarhus|Odense|Stockholm|Gothenburg|Malmo|Uppsala|Oslo|Bergen|Trondheim|Tromso|Helsinki|Turku|Tampere|Reykjavik|Tallinn|Riga|Vilnius|Kaunas|Warsaw|Krakow|Gdansk|Poznan|Wroclaw|Lodz|Lublin|Prague|Brno|Pilsen|Bratislava|Budapest|Debrecen|Szeged|Bucharest|Cluj|Brasov|Sofia|Plovdiv|Varna|Belgrade|Zagreb|Split|Dubrovnik|Ljubljana|Sarajevo|Mostar|Skopje|Tirana|Kyiv|Lviv|Odesa|Kharkiv|Minsk|Moscow|Kazan|Samara|Omsk|Tomsk|Irkutsk|Yakutsk|Murmansk|Smolensk|Novgorod|Vladivostok|New York|Boston|Chicago|Detroit|Denver|Dallas|Houston|Austin|Phoenix|Tucson|Seattle|Portland|Spokane|Tacoma|Boise|Reno|Las Vegas|Sacramento|Oakland|Fresno|San Diego|Los Angeles|San Jose|Santa Fe|Albuquerque|El Paso|San Antonio|Tulsa|Omaha|Wichita|Topeka|Kansas City|St. Louis|Memphis|Nashville|Louisville|Lexington|Cincinnati|Cleveland|Columbus|Pittsburgh|Buffalo|Albany|Rochester|Philadelphia|Baltimore|Richmond|Norfolk|Raleigh|Charlotte|Charleston|Savannah|Atlanta|Macon|Tampa|Miami|Orlando|Mobile|Birmingham|Jackson|New Orleans|Baton Rouge|Little Rock|Des Moines|Madison|Milwaukee|Minneapolis|Duluth|Fargo|Bismarck|Billings|Helena|Cheyenne|Laramie|Anchorage|Juneau|Honolulu|Hilo|Toronto|Montreal|Quebec|Ottawa|Halifax|Winnipeg|Regina|Saskatoon|Calgary|Edmonton|Vancouver|Victoria|Whitehorse|Yellowknife|Mexico City|Guadalajara|Monterrey|Puebla|Oaxaca|Merida|Cancun|Tijuana|Veracruz|Acapulco|Havana|Santiago|Kingston|Nassau|San Juan|Santo Domingo|Port of Spain|Bridgetown|Panama|Managua|Tegucigalpa|San Salvador|Antigua|Belmopan|Bogota|Medellin|Cali|Cartagena|Caracas|Maracaibo|Quito|Guayaquil|Cuenca|Lima|Cusco|Arequipa|Trujillo|La Paz|Sucre|Potosi|Valparaiso|Concepcion|Antofagasta|Buenos Aires|Rosario|Mendoza|Salta|Ushuaia|Montevideo|Asuncion|Sao Paulo|Rio|Salvador|Recife|Fortaleza|Manaus|Belem|Brasilia|Curitiba|Porto Alegre|Natal|Georgetown|Paramaribo|Cayenne|Sydney|Melbourne|Brisbane|Perth|Adelaide|Darwin|Hobart|Canberra|Cairns|Alice Springs|Auckland|Wellington|Christchurch|Dunedin|Rotorua|Suva|Apia|Noumea|Port Moresby|Papeete'.split('|');
+  const PREFIX = ['', 'New ', 'Port ', 'Fort ', 'North ', 'South ', 'East ', 'West ', 'Upper ', 'Lower ', 'Old ', 'Mount ', 'Lake ', 'Saint ', 'Little ', 'Great '];
+  function assignNames() {
+    const order = NAMES.map((_, k) => k);
+    for (let k = order.length - 1; k > 0; k--) { const m = hashRaw(k, 0, 90) % (k + 1); [order[k], order[m]] = [order[m], order[k]]; }
+    siteAt.clear();
+    siteList.forEach((s, n) => {
+      s.name = PREFIX[Math.floor(n / NAMES.length) % PREFIX.length] + NAMES[order[n % NAMES.length]];
+      siteAt.set(okey(s.i, s.j), s);
+    });
+  }
+  const nameOf = (s) => renamed.get(okey(s.i, s.j)) || s.name;
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
   // Settlement sizes. Every circle is a village (center plus one ring); a faction's circles are
@@ -248,10 +298,11 @@
   const segment = (axis, i, j) => segs.get(skey(axis, i, j)) || null;
   // Same circles every time; who owns them and where the roads run follow the two settings.
   function regenerate() {
-    siteList.length = 0; bias.clear(); owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
+    siteList.length = 0; owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
     assignOwners();
     buildRoads();
     assignTiers();
+    assignNames();
   }
   regenerate();
 
@@ -317,38 +368,70 @@
       info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
         + (cell && cell.circle ? `<div>${sw(COLORS['r' + cell.resource])}resource: ${RESOURCES[cell.resource]}</div>` : '');
       info.style.display = cell && cell.circle ? 'none' : 'block';
-      if (cell && cell.circle) {
-        showDetail(cell);
-        // keep the tapped place in view above the sheet
-        const y = oy + 1.5 * size * hex.r, lim = h - detail.offsetHeight - 3 * size - 10;
-        if (y > lim) oy -= y - lim;
-      } else detail.style.display = 'none';
+      if (cell && cell.circle) showDetail(cell); else closeSheet(detail);
     } else {
       info.style.display = 'none';
-      detail.style.display = 'none';
+      closeSheet(detail);
     }
     requestDraw();
   }
 
-  // Detail sheet. Each place has one production-bias triangle per level: villages one, cities two,
-  // metros three, capitals four. A setting is three weights that add up to 1; how they are used comes later.
+  // Full-screen sheets. The detail sheet shows one settlement: its name (click it twice to rename), what it
+  // produces, and one production-bias triangle per level: villages one, cities two, metros three, capitals four.
+  // A bias is three weights that add up to 1; how they are used comes later.
   const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'lawyer', 'general'], ['musician', 'actor', 'clergy'], ['leader', 'spy', 'diplomat']];
-  const detail = document.getElementById('detail');
+  const detail = document.getElementById('detail'), settings = document.getElementById('settings'), list = document.getElementById('list');
+  const openSheet = (el) => el.classList.add('open'), closeSheet = (el) => el.classList.remove('open');
   const TV = [[80, 22], [14, 122], [146, 122]]; // triangle corners in the drawing: top, bottom left, bottom right
   const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; return e; };
+  const biasOf = (s) => { const key = okey(s.i, s.j); if (!bias.has(key)) bias.set(key, BIAS.map(() => [1 / 3, 1 / 3, 1 / 3])); return bias.get(key); };
+  // Settlement icon: a hexagon that grows with the level, ringed for cities and up, with a white heart for capitals.
+  function tierIcon(tier, color) {
+    const hex = (r) => Array.from({ length: 6 }, (_, k) => (12 + r * Math.sin(k * Math.PI / 3)).toFixed(1) + ',' + (12 - r * Math.cos(k * Math.PI / 3)).toFixed(1)).join(' ');
+    const svg = el('svg', { viewBox: '0 0 24 24', width: 24, height: 24 });
+    svg.appendChild(el('polygon', { points: hex([5, 7.5, 9.5, 11.5][tier]), fill: color, stroke: 'rgba(255,255,255,.5)', 'stroke-width': .8 }));
+    if (tier >= 1) svg.appendChild(el('polygon', { points: hex([0, 4, 6, 8][tier]), fill: 'none', stroke: 'rgba(0,0,0,.45)', 'stroke-width': 1.2 }));
+    if (tier >= 2) svg.appendChild(el('polygon', { points: hex(tier === 3 ? 4.5 : 3), fill: tier === 3 ? '#fff' : 'none', stroke: 'rgba(0,0,0,.45)', 'stroke-width': 1.2 }));
+    return svg;
+  }
+  let shown = null;         // the settlement in the detail sheet
   function showDetail(cell) {
-    const [i, j] = cell.site, key = okey(i, j);
-    if (!bias.has(key)) bias.set(key, BIAS.map(() => [1 / 3, 1 / 3, 1 / 3]));
-    const set = bias.get(key);
-    document.getElementById('detailTitle').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} ${i},${j}`;
+    const s = siteAt.get(okey(cell.site[0], cell.site[1]));
+    shown = s;
+    const title = document.getElementById('detailTitle');
+    title.textContent = '';
+    title.appendChild(tierIcon(cell.tier, COLORS['c' + cell.owner]));
+    const nm = document.createElement('span'); nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s);
+    title.appendChild(nm);
+    document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
     document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
-    const box = document.getElementById('tris');
+    const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
     for (let n = 0; n <= cell.tier; n++) box.appendChild(triangle(BIAS[n], set[n], COLORS['c' + cell.owner]));
-    detail.style.display = 'block';
+    openSheet(detail);
   }
+  // Rename: two clicks (or taps) on the name within half a second turn it into a text box.
+  let lastNameTap = 0;
+  document.getElementById('detailTitle').addEventListener('click', (e) => {
+    if (e.target.id !== 'detailName') return;
+    const now = Date.now(), twice = now - lastNameTap < 500;
+    lastNameTap = now;
+    if (!twice || !shown) return;
+    const s = shown, span = e.target, box = document.createElement('input');
+    box.type = 'text'; box.maxLength = 40; box.value = nameOf(s); box.setAttribute('aria-label', 'Settlement name');
+    span.replaceWith(box); box.focus(); box.select();
+    let done = false;
+    const finish = (keep) => {
+      if (done) return; done = true;
+      const v = box.value.trim(), key = okey(s.i, s.j);
+      if (keep) { if (v && v !== s.name) renamed.set(key, v); else renamed.delete(key); }
+      span.textContent = nameOf(s); box.replaceWith(span);
+    };
+    box.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); });
+    box.addEventListener('blur', () => finish(true));
+  });
   function triangle(names, wts, color) {
-    const el = (tag, at, text) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; return e; };
     const svg = el('svg', { viewBox: '0 0 160 140' });
     svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: 'rgba(255,255,255,.07)', stroke: 'rgba(255,255,255,.45)', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
     const labels = [el('text', { x: 80, y: 13, 'text-anchor': 'middle' }), el('text', { x: 2, y: 136, 'text-anchor': 'start' }), el('text', { x: 158, y: 136, 'text-anchor': 'end' })];
@@ -376,7 +459,60 @@
     show();
     return svg;
   }
-  document.getElementById('detailClose').addEventListener('click', () => select(null));
+  // A bias at a glance, for the list: the same triangle, tiny and fixed.
+  function miniTri(wts, color, label) {
+    const P = [[13, 2.5], [1.5, 22], [24.5, 22]];
+    const svg = el('svg', { viewBox: '0 0 26 24' });
+    svg.appendChild(el('title', {}, label));
+    svg.appendChild(el('polygon', { points: P.map(p => p.join(',')).join(' '), fill: 'rgba(255,255,255,.07)', stroke: 'rgba(255,255,255,.4)', 'stroke-width': .8, 'stroke-linejoin': 'round' }));
+    svg.appendChild(el('circle', { r: 2.6, fill: color, stroke: '#fff', 'stroke-width': .8,
+      cx: wts[0] * P[0][0] + wts[1] * P[1][0] + wts[2] * P[2][0], cy: wts[0] * P[0][1] + wts[1] * P[1][1] + wts[2] * P[2][1] }));
+    return svg;
+  }
+  // Settlement list: pick a faction, see what it holds, biggest first. Clicking a row opens that settlement.
+  let listFaction = 1;
+  function showList() {
+    if (listFaction > NF) listFaction = 1;
+    const pick = document.getElementById('facPick'), rows = document.getElementById('rows');
+    pick.textContent = ''; rows.textContent = '';
+    for (const o of [...Array.from({ length: NF }, (_, k) => k + 1), 0]) {
+      const b = document.createElement('button');
+      b.innerHTML = `<span class="sw" style="background:${COLORS['c' + o]}"></span>${FACTIONS[o]}`;
+      if (o === listFaction) b.className = 'on';
+      b.addEventListener('click', () => { listFaction = o; showList(); });
+      pick.appendChild(b);
+    }
+    const mine = siteList.filter(s => s.owner === listFaction).sort((a, b) => b.tier - a.tier || nameOf(a).localeCompare(nameOf(b)));
+    const tally = [0, 0, 0, 0]; mine.forEach(s => tally[s.tier]++);
+    document.getElementById('listCount').textContent = `${mine.length} settlements: ` + [3, 2, 1, 0].filter(t => tally[t]).map(t => `${tally[t]} ${TIER_NAMES[t]}`).join(', ');
+    const color = COLORS['c' + listFaction];
+    for (const s of mine) {
+      const row = document.createElement('div'); row.className = 'row';
+      row.appendChild(tierIcon(s.tier, color));
+      const nm = document.createElement('div'); nm.className = 'nm';
+      const a = document.createElement('div'); a.textContent = nameOf(s);
+      const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; <span class="sw" style="background:${COLORS['r' + resourceOf(s.i, s.j)]}"></span>${RESOURCES[resourceOf(s.i, s.j)]}`;
+      nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
+      const minis = document.createElement('div'); minis.className = 'minis';
+      const set = biasOf(s);
+      for (let n = 0; n <= s.tier; n++) minis.appendChild(miniTri(set[n], color, BIAS[n].map((w, k) => `${w} ${Math.round(set[n][k] * 100)}`).join(', ')));
+      row.appendChild(minis);
+      row.addEventListener('click', () => {
+        closeSheet(list);
+        const q = s.i * SPACING, r = s.j * SPACING;
+        ox = w / 2 - SQRT3 * size * (q + r / 2); oy = h / 2 - 1.5 * size * r; // bring it to the middle of the map
+        clampView();
+        selected = null; select({ q, r });
+      });
+      rows.appendChild(row);
+    }
+    openSheet(list);
+  }
+  document.getElementById('openSettings').addEventListener('click', () => openSheet(settings));
+  document.getElementById('openList').addEventListener('click', showList);
+  detail.querySelector('.x').addEventListener('click', () => select(null));
+  settings.querySelector('.x').addEventListener('click', () => closeSheet(settings));
+  list.querySelector('.x').addEventListener('click', () => closeSheet(list));
 
   // Keep the popup pinned to its hex: above it, or below when there is no room.
   function placeInfo() {
@@ -596,6 +732,7 @@
     document.getElementById('nodesOut').textContent = siteList.length;
   }
   function applySettings() {
+    if (+nodesRange.value !== DENSITY || +boardRange.value !== BW) { bias.clear(); renamed.clear(); } // different settlements
     DENSITY = +nodesRange.value;
     if (+boardRange.value !== BW) { // new board size: start again from the whole board
       BW = BH = +boardRange.value;
