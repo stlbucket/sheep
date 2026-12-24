@@ -8,6 +8,8 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
   canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
   canvas.dragging { cursor: grabbing; }
+  #mini { position: fixed; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top));
+    border: 1px solid rgba(255,255,255,.35); border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.5); touch-action: none; cursor: pointer; }
   #info { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap;
     background: rgba(17,17,17,.92); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
     padding: 8px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
@@ -23,13 +25,20 @@
 <body>
 <canvas id="c"></canvas>
 <div id="info"></div>
+<canvas id="mini" aria-label="Board overview"></canvas>
 <div id="zoom"><span>+</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>&minus;</span></div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const SQRT3 = Math.sqrt(3);
-  const MIN_SIZE = 1.5, MAX_SIZE = 300; // hex radius in CSS pixels
+  const MAX_SIZE = 300;   // largest hex radius, CSS pixels
+  let minSize = 1.5;      // smallest: at this zoom the screen shows one sixteenth of the board
+
+  // The board is finite: four screens wide and four tall at the furthest zoom-out, fixed when the page loads.
+  // Measured in hex radii, centered on hex 0,0.
+  let BW = 0, BH = 0;
+  const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const COLORS = { empty: '#20252d', circle: '#1f5fd6', road: '#8cc4ff' };
   const dist = (aq, ar, bq, br) => (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
@@ -48,10 +57,12 @@
     h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
     return ((h ^ (h >>> 16)) >>> 0) % 100;
   }
-  const hasCircle = (i, j) => hash(i, j, 1) < 55;
+  // a site counts only if its whole circle fits on the board
+  const siteOnBoard = (i, j) => Math.abs(SQRT3 * SPACING * (i + j / 2)) <= BW / 2 - 3 && Math.abs(1.5 * SPACING * j) <= BH / 2 - 3;
+  const hasCircle = (i, j) => siteOnBoard(i, j) && hash(i, j, 1) < 55;
   // An empty site lets a road through in at most one direction. That is what rules out crossings:
   // roads can only meet at a site, and a site is either a circle or a single through-road.
-  const through = (i, j) => { const h = hash(i, j, 2); return h < 27 ? 0 : h < 54 ? 1 : h < 81 ? 2 : -1; };
+  const through = (i, j) => { if (!siteOnBoard(i, j)) return -1; const h = hash(i, j, 2); return h < 27 ? 0 : h < 54 ? 1 : h < 81 ? 2 : -1; };
 
   // Is the lattice step from site (i, j) along an axis part of a road? Returns its two end circles, or null.
   const segments = new Map();
@@ -97,6 +108,7 @@
   let w = 0, h = 0, queued = false;
   let selected = null;    // {q, r} of the clicked hex
   const info = document.getElementById('info');
+  const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 
   // Which hex is under a screen point (axial coordinates, cube rounding).
   function hexAt(px, py) {
@@ -111,6 +123,7 @@
 
   function select(hex) {
     if (selected && hex && selected.q === hex.q && selected.r === hex.r) hex = null; // same hex again closes it
+    if (hex && !onBoard(hex.q, hex.r)) hex = null; // off the edge of the board
     selected = hex;
     if (hex) {
       const cell = cellAt(hex.q, hex.r);
@@ -140,9 +153,20 @@
     const dpr = window.devicePixelRatio || 1;
     const first = w === 0;
     const nw = window.innerWidth, nh = window.innerHeight;
-    if (first) { ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45)); }
+    if (first) {
+      BW = 4 * nw / minSize; BH = 4 * nh / minSize;
+      ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
+      const m = 110 / Math.max(BW, BH);
+      mini.style.width = Math.round(BW * m) + 'px'; mini.style.height = Math.round(BH * m) + 'px';
+    }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
     w = nw; h = nh;
+    // whatever the window is now, the furthest zoom-out shows one sixteenth of the board's area
+    minSize = Math.sqrt(16 * w * h / (BW * BH));
+    size = Math.max(size, minSize);
+    const mw = mini.clientWidth, mh = mini.clientHeight;
+    mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -155,11 +179,44 @@
     requestAnimationFrame(() => { queued = false; draw(); });
   }
 
+  // The spot at the middle of the screen always stays on the board.
+  function clampView() {
+    const hx = BW / 2 * size, hy = BH / 2 * size;
+    ox = Math.min(w / 2 + hx, Math.max(w / 2 - hx, ox));
+    oy = Math.min(h / 2 + hy, Math.max(h / 2 - hy, oy));
+  }
+
+  // Overview: the whole board, its sixteen panes, and a frame round the part on screen.
+  function drawMini() {
+    const mw = mini.clientWidth, mh = mini.clientHeight, k = mw / BW;
+    mctx.clearRect(0, 0, mw, mh);
+    mctx.fillStyle = COLORS.empty;
+    mctx.fillRect(0, 0, mw, mh);
+    mctx.strokeStyle = 'rgba(255,255,255,.16)'; mctx.lineWidth = 1;
+    mctx.beginPath();
+    for (let n = 1; n < 4; n++) {
+      const x = Math.round(mw * n / 4) + .5, y = Math.round(mh * n / 4) + .5;
+      mctx.moveTo(x, 0); mctx.lineTo(x, mh); mctx.moveTo(0, y); mctx.lineTo(mw, y);
+    }
+    mctx.stroke();
+    const x0 = Math.max(0, (-ox / size + BW / 2) * k), y0 = Math.max(0, (-oy / size + BH / 2) * k);
+    const x1 = Math.min(mw, ((w - ox) / size + BW / 2) * k), y1 = Math.min(mh, ((h - oy) / size + BH / 2) * k);
+    const vw = Math.max(3, x1 - x0), vh = Math.max(3, y1 - y0);
+    const vx = Math.min(x0, mw - vw), vy = Math.min(y0, mh - vh);
+    mctx.fillStyle = 'rgba(140,196,255,.35)';
+    mctx.fillRect(vx, vy, vw, vh);
+    mctx.strokeStyle = '#8cc4ff'; mctx.lineWidth = 1.5;
+    mctx.strokeRect(vx + .75, vy + .75, vw - 1.5, vh - 1.5);
+  }
+
   function draw() {
+    clampView();
+    drawMini();
     ctx.fillStyle = '#111';
     ctx.fillRect(0, 0, w, h);
     const dx = SQRT3 * size, dy = 1.5 * size;
-    const rMin = Math.floor((0 - oy) / dy) - 1, rMax = Math.ceil((h - oy) / dy) + 1;
+    const edgeX = BW / 2 * size, edgeY = BH / 2 * size; // board edges, in pixels from hex 0,0
+    const rMin = Math.max(Math.floor((0 - oy) / dy) - 1, Math.ceil(-BH / 3)), rMax = Math.min(Math.ceil((h - oy) / dy) + 1, Math.floor(BH / 3));
     const gap = Math.min(2, size * 0.06);
     const rad = size - gap;
     // corner offsets of a pointy-top hex
@@ -180,7 +237,7 @@
       // Zoomed far out: too many hexes to visit one by one, so flood the board and
       // draw only the circles and roads, site by site.
       ctx.fillStyle = COLORS.empty;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(ox - edgeX, oy - edgeY, 2 * edgeX, 2 * edgeY);
       const sx = dx * SPACING, sy = dy * SPACING;
       const jMin = Math.floor(-oy / sy) - 2, jMax = Math.ceil((h - oy) / sy) + 2;
       for (let j = jMin; j <= jMax; j++) {
@@ -207,6 +264,7 @@
       const y = oy + dy * r;
       for (let q = qMin; q <= qMax; q++) {
         const x = ox + dx * (q + r / 2);
+        if (Math.abs(x - ox) > edgeX) continue; // past the side of the board
         const cell = cellAt(q, r);
         const p = paths[cell ? cell.type : 'empty'];
         p.moveTo(x + cx[0], y + cy[0]);
@@ -229,7 +287,7 @@
 
   // Zoom about a screen point, so the hex under the cursor or fingers stays put.
   function zoomAt(px, py, factor) {
-    const next = Math.min(MAX_SIZE, Math.max(MIN_SIZE, size * factor));
+    const next = Math.min(MAX_SIZE, Math.max(minSize, size * factor));
     const k = next / size;
     ox = px - (px - ox) * k;
     oy = py - (py - oy) * k;
@@ -240,15 +298,25 @@
 
   // Zoom slider: even steps along it feel even, so it works in multiples rather than pixels.
   const slider = document.getElementById('zoomRange');
-  const SPAN = Math.log(MAX_SIZE / MIN_SIZE);
-  function syncSlider() { slider.value = Math.round(Math.log(size / MIN_SIZE) / SPAN * 1000); }
+  const span = () => Math.log(MAX_SIZE / minSize);
+  function syncSlider() { slider.value = Math.round(Math.log(size / minSize) / span() * 1000); }
   slider.addEventListener('input', () => {
-    const target = MIN_SIZE * Math.exp(slider.value / 1000 * SPAN);
+    const target = minSize * Math.exp(slider.value / 1000 * span());
     const k = target / size;
     ox = w / 2 - (w / 2 - ox) * k; oy = h / 2 - (h / 2 - oy) * k; // about the middle of the screen
     size = target;
     requestDraw();
   });
+
+  // Click or drag on the overview to look at that part of the board.
+  function miniGo(e) {
+    const b = mini.getBoundingClientRect();
+    const u = ((e.clientX - b.left) / b.width - .5) * BW, v = ((e.clientY - b.top) / b.height - .5) * BH;
+    ox = w / 2 - u * size; oy = h / 2 - v * size;
+    requestDraw();
+  }
+  mini.addEventListener('pointerdown', (e) => { mini.setPointerCapture(e.pointerId); miniGo(e); });
+  mini.addEventListener('pointermove', (e) => { if (mini.hasPointerCapture(e.pointerId)) miniGo(e); });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -313,7 +381,7 @@
     gestureBase = e.scale;
   });
 
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => { resize(); syncSlider(); });
   resize();
   syncSlider();
 })();
