@@ -81,6 +81,7 @@ dl { margin: 0; }
       <div><dt>Node</dt><dd>One solid shaped like a twelve-sided die. All Nodes share one size and one orientation.</dd></div>
       <div><dt>Face</dt><dd>One of a Node's 12 pentagon sides. Open, or carrying exactly one Edge.</dd></div>
       <div><dt>Edge</dt><dd>A slim pentagon tube joining a Face to the facing Face of another Node, narrower than the Faces and several times longer than a Node is wide. It turns a tenth of a turn along its length to line up with both.</dd></div>
+      <div><dt>Territory</dt><dd>All the Nodes of one Colour, forming one connected body.</dd></div>
       <div><dt>Loop</dt><dd>A closed ring of Nodes and Edges: a route back to where you started without retracing an Edge.</dd></div>
     </dl>
   </section>
@@ -97,7 +98,8 @@ dl { margin: 0; }
     <h2><span class="n">03</span>The Structure</h2>
     <ul>
       <li>About 80 Nodes.</li>
-      <li>Every Node and every Edge carries one of 4 Colours, drawn at random from the seed.</li>
+      <li>Every Node and every Edge carries one of 4 Colours. Node Colours are grouped into 4 Territories, each one connected body and uneven in size, so the Structure looks like the middle of a conquest.</li>
+      <li>An Edge inside a Territory has its Colour; a border Edge has the Colour of one of its two Nodes.</li>
       <li>Edges run in only 6 directions, the 6 pairs of opposite Faces.</li>
       <li>Two Node-to-Node spacings, short and long, in golden ratio (1 : 1.618). This is what lets Loops close with twelve-sided Nodes; the smallest Loop has 4 Edges.</li>
       <li>Each Node carries 1 to 4 Edges.</li>
