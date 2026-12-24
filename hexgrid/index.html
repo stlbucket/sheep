@@ -573,8 +573,10 @@
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (standalone) appMsg.textContent = 'Already running as an installed app.';
     else if (installEvent) { installEvent.prompt(); await installEvent.userChoice; installEvent = null; appMsg.textContent = ''; }
-    else if (ios) appMsg.textContent = 'On iPhone or iPad, in Safari: tap the Share button, then "Add to Home Screen", then "Add".';
-    else appMsg.textContent = 'Open the browser menu and choose "Install app" or "Add to Home Screen". In Safari on a Mac: File, then "Add to Dock".';
+    else if (ios) appMsg.textContent = /CriOS/.test(navigator.userAgent)
+      ? 'In Chrome on iPhone: tap the Share icon at the right end of the address bar, scroll down the list, tap "Add to Home Screen", then "Add". If it is not in the list, open this page in Safari and do the same from Safari\'s Share button.'
+      : 'On iPhone or iPad: tap the Share button, scroll down the list, tap "Add to Home Screen", then "Add".';
+    else appMsg.textContent = 'In Chrome: open the three-dot menu, then "Add to Home screen" (Android) or "Cast, save and share", then "Install page as app" (computer). In Safari on a Mac: File, then "Add to Dock".';
   });
   document.getElementById('refreshBtn').addEventListener('click', async () => {
     appMsg.textContent = 'Refreshing…';
