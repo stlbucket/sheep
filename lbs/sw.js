@@ -1,5 +1,5 @@
-const CACHE = 'lbs-261223.2144';
-const FILES = ["assets/index-B9D16QdQ.css","assets/index-DY5noEdN.js","assets/viewer-Br4jDmou.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","spec/index.html"];
+const CACHE = 'lbs-261223.2223';
+const FILES = ["assets/index-B9D16QdQ.css","assets/index-Bj7TSXUy.js","assets/viewer-CmbVQ1Tz.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest","spec/index.html"];
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches

@@ -86,6 +86,7 @@ dl { margin: 0; }
       <div><dt>Border</dt><dd>An Edge joining two Nodes of different Colours, where two Territories meet.</dd></div>
       <div><dt>Plane</dt><dd>A translucent surface in a Territory's Colour, spanning a small Loop whose Nodes all share that Colour.</dd></div>
       <div><dt>Solid</dt><dd>A space walled in on every side by Planes of one Colour.</dd></div>
+      <div><dt>Core</dt><dd>The filled block of space between a Node and the Nodes at the far ends of three or more Edges it shares with its own Colour.</dd></div>
       <div><dt>Loop</dt><dd>A closed ring of Nodes and Edges: a route back to where you started without retracing an Edge.</dd></div>
     </dl>
   </section>
@@ -105,6 +106,7 @@ dl { margin: 0; }
       <li>Every Node and every Edge carries one of 4 Colours. Node Colours are grouped into 4 Territories, each one connected body and uneven in size, so the Structure looks like the middle of a conquest.</li>
       <li>A Loop of up to 6 Nodes that all share one Colour is filled with a Plane: a translucent surface in that Colour, made of triangles meeting at the middle of the Loop.</li>
       <li>Where Planes wall a space in on every side, that space is a Solid, and its walls are drawn denser than open Planes, in a shade a little deeper than a Border's.</li>
+      <li>A Node with three or more Edges to Nodes of its own Colour has a Core: the block of space between it and those Nodes, drawn filled like a Solid.</li>
       <li>An Edge inside a Territory has its Colour. An Edge joining Nodes of different Colours is a Border: each half is in its own Node's Colour, deep at the Node and brightening toward the middle, where the two Colours meet sharply. Borders are about twice as thick as other Edges and solid, not see-through.</li>
       <li>Edges run in only 6 directions, the 6 pairs of opposite Faces.</li>
       <li>Two Node-to-Node spacings, short and long, in golden ratio (1 : 1.618). This is what lets Loops close with twelve-sided Nodes; the smallest Loop has 4 Edges.</li>
