@@ -33,8 +33,9 @@
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const SQRT3 = Math.sqrt(3);
-  const MAX_SIZE = 300;   // largest hex radius, CSS pixels
-  let minSize = 1.5;      // smallest: at this zoom the screen shows one sixteenth of the board
+  // Zoom limits, as hex radius in CSS pixels; both are set from the screen size in resize().
+  let maxSize = 10;       // closest: about 23 hexes across a phone
+  let minSize = 1;        // furthest: the whole board fits on screen
 
   // The board is finite, square and the same size on every device, so phone and desktop play the same board.
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
@@ -203,9 +204,9 @@
     }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
     w = nw; h = nh;
-    // whatever the window is now, the furthest zoom-out shows one sixteenth of the board's area
-    minSize = Math.sqrt(16 * w * h / (BW * BH));
-    size = Math.max(size, minSize);
+    maxSize = Math.max(10, Math.min(w, h) / 40);
+    minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
+    size = first ? maxSize : Math.min(maxSize, Math.max(minSize, size));
     const mw = mini.clientWidth, mh = mini.clientHeight;
     mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -339,7 +340,7 @@
 
   // Zoom about a screen point, so the hex under the cursor or fingers stays put.
   function zoomAt(px, py, factor) {
-    const next = Math.min(MAX_SIZE, Math.max(minSize, size * factor));
+    const next = Math.min(maxSize, Math.max(minSize, size * factor));
     const k = next / size;
     ox = px - (px - ox) * k;
     oy = py - (py - oy) * k;
@@ -350,7 +351,7 @@
 
   // Zoom slider: even steps along it feel even, so it works in multiples rather than pixels.
   const slider = document.getElementById('zoomRange');
-  const span = () => Math.log(MAX_SIZE / minSize);
+  const span = () => Math.log(maxSize / minSize);
   function syncSlider() { slider.value = Math.round(Math.log(size / minSize) / span() * 1000); }
   slider.addEventListener('input', () => {
     const target = minSize * Math.exp(slider.value / 1000 * span());
