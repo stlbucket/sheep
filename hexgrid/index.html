@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hexgrid</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Hexgrid">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
   #c { position: fixed; left: 0; display: block; width: 100vw; touch-action: none; cursor: grab; }
@@ -55,6 +63,10 @@
   #settings .opt input { height: 30px; }
   #settings .opt output { width: 44px; }
   #settings .opt select { height: 32px; padding: 0 10px; }
+  #appBtns { display: flex; gap: 10px; margin-top: 14px; }
+  #appBtns button { font: inherit; color: #fff; background: rgba(32,37,45,.85); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+  #appMsg { margin-top: 10px; max-width: 520px; padding: 0; }
+  #appMsg:not(:empty) { padding: 9px 12px; background: rgba(17,17,17,.85); border: 1px solid rgba(255,255,255,.25); border-radius: 10px; text-shadow: none; }
   #facPick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   #facPick button { font: inherit; color: #cfd8e6; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 5px 11px; cursor: pointer; }
   #facPick button.on { background: rgba(140,196,255,.2); border-color: #8cc4ff; color: #fff; }
@@ -87,6 +99,8 @@
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="1"><output id="enclaveOut">1%</output></label>
+<div id="appBtns"><button id="installBtn">Install app</button><button id="refreshBtn">Hard refresh</button></div>
+<div id="appMsg"></div>
 </div></div>
 <div class="sheet" id="list"><header><h3>Settlements</h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body"><div id="facPick"></div><div class="dim" id="listCount"></div><div id="rows"></div></div></div>
@@ -530,6 +544,28 @@
   }
   document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
   document.getElementById('openList').addEventListener('click', showList);
+
+  // Install as an app, and hard refresh. The service worker makes the page installable and lets it open offline.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+  const appMsg = document.getElementById('appMsg');
+  document.getElementById('installBtn').addEventListener('click', async () => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (standalone) appMsg.textContent = 'Already running as an installed app.';
+    else if (installEvent) { installEvent.prompt(); await installEvent.userChoice; installEvent = null; appMsg.textContent = ''; }
+    else if (ios) appMsg.textContent = 'On iPhone or iPad, in Safari: tap the Share button, then "Add to Home Screen", then "Add".';
+    else appMsg.textContent = 'Open the browser menu and choose "Install app" or "Add to Home Screen". In Safari on a Mac: File, then "Add to Dock".';
+  });
+  document.getElementById('refreshBtn').addEventListener('click', async () => {
+    appMsg.textContent = 'Refreshing…';
+    try {
+      if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    } catch (e) { /* reload anyway */ }
+    location.replace(location.pathname + '?r=' + Date.now());
+  });
   detail.querySelector('.x').addEventListener('click', () => select(null));
   settings.querySelector('.x').addEventListener('click', () => closeSheet(settings));
   list.querySelector('.x').addEventListener('click', () => closeSheet(list));
