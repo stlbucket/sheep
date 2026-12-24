@@ -38,77 +38,65 @@
   let roadCount = 0;
 
   (function generate() {
-    for (let tries = 0; tries < 4000 && circles.length < 12; tries++) {
-      const q = Math.floor(Math.random() * (2 * MAP_R + 1)) - MAP_R;
-      const r = Math.floor(Math.random() * (2 * MAP_R + 1)) - MAP_R;
-      if (dist(q, r, 0, 0) > MAP_R) continue;
-      if (circles.some(c => dist(q, r, c.q, c.r) < 7)) continue;
-      circles.push({ q, r });
-    }
-    circles.forEach((c, i) => {
-      cells.set(key(c.q, c.r), { type: 'circle', circle: i, center: true });
-      for (const [dq, dr] of DIRS) cells.set(key(c.q + dq, c.r + dr), { type: 'circle', circle: i, center: false });
+    const addCircle = (q, r) => {
+      const i = circles.push({ q, r }) - 1;
+      cells.set(key(q, r), { type: 'circle', circle: i, center: true });
+      for (const [dq, dr] of DIRS) cells.set(key(q + dq, r + dr), { type: 'circle', circle: i, center: false });
       for (let dq = -2; dq <= 2; dq++) for (let dr = -2; dr <= 2; dr++)
-        if (dist(dq, dr, 0, 0) === 2) buffer.add(key(c.q + dq, c.r + dr));
-    });
-
-    // Candidate roads: each circle to its three nearest, shortest first.
-    const seen = new Set(), edges = [];
-    circles.forEach((c, i) => {
-      circles.map((o, j) => ({ j, d: dist(c.q, c.r, o.q, o.r) })).filter(e => e.j !== i)
-        .sort((x, y) => x.d - y.d).slice(0, 3).forEach(e => {
-          const a = Math.min(i, e.j), b = Math.max(i, e.j), id = a * 100 + b;
-          if (!seen.has(id)) { seen.add(id); edges.push({ a, b, d: e.d }); }
-        });
-    });
-    edges.sort((x, y) => x.d - y.d);
-
-    for (const { a, b, d } of edges) {
-      const A = circles[a], B = circles[b];
-      const passable = (q, r) => {
-        if (dist(q, r, 0, 0) > EXT) return false;
-        const k = key(q, r), cell = cells.get(k);
-        if (cell) return cell.type === 'circle' && (cell.circle === a || cell.circle === b);
-        if (dist(q, r, A.q, A.r) <= 2 || dist(q, r, B.q, B.r) <= 2) return true;
-        return !buffer.has(k);
-      };
-      // Flood out from B, then walk down from A hugging the straight line between them.
-      const steps = new Map([[key(B.q, B.r), 0]]);
-      let frontier = [[B.q, B.r]];
-      while (frontier.length && !steps.has(key(A.q, A.r))) {
-        const next = [];
-        for (const [q, r] of frontier) {
-          const n = steps.get(key(q, r)) + 1;
-          for (const [dq, dr] of DIRS) {
-            const k = key(q + dq, r + dr);
-            if (!steps.has(k) && passable(q + dq, r + dr)) { steps.set(k, n); next.push([q + dq, r + dr]); }
-          }
-        }
-        frontier = next;
-      }
-      if (!steps.has(key(A.q, A.r))) continue;
-      const px = (q, r) => q + r / 2, py = r => r * SQRT3 / 2;
-      const lx = px(B.q, B.r) - px(A.q, A.r), ly = py(B.r) - py(A.r), ll = Math.hypot(lx, ly);
-      const off = (q, r) => Math.abs((px(q, r) - px(A.q, A.r)) * ly - (py(r) - py(A.r)) * lx) / ll;
+        if (dist(dq, dr, 0, 0) === 2) buffer.add(key(q + dq, r + dr));
+      return i;
+    };
+    // Hexes of a dead-straight road from center A along direction d for len steps (circle hexes left out),
+    // or null if anything is in the way. Roads only ever run along the six hex directions.
+    const straight = (A, d, len) => {
       const road = [];
-      let q = A.q, r = A.r;
-      while (steps.get(key(q, r)) > 0) {
-        const n = steps.get(key(q, r)) - 1;
-        let best = null;
-        for (const [dq, dr] of DIRS) {
-          if (steps.get(key(q + dq, r + dr)) !== n) continue;
-          const o = off(q + dq, r + dr);
-          if (!best || o < best.o) best = { q: q + dq, r: r + dr, o };
-        }
-        q = best.q; r = best.r;
-        if (!cells.has(key(q, r))) road.push([q, r]);
+      for (let n = 2; n <= len - 2; n++) {
+        const q = A.q + d[0] * n, r = A.r + d[1] * n, k = key(q, r);
+        if (cells.has(k)) return null;
+        if (buffer.has(k) && n > 2 && n < len - 2) return null;
+        road.push([q, r]);
       }
-      if (road.length > d * 1.6) continue; // too much of a detour
+      return road;
+    };
+    const addRoad = (road, a, b) => {
       roadCount++;
-      for (const [rq, rr] of road) {
-        cells.set(key(rq, rr), { type: 'road', from: a, to: b });
-        for (const [dq, dr] of DIRS) buffer.add(key(rq + dq, rr + dr));
+      for (const [q, r] of road) {
+        cells.set(key(q, r), { type: 'road', from: a, to: b });
+        for (const [dq, dr] of DIRS) buffer.add(key(q + dq, r + dr));
       }
+    };
+    const linked = new Set();
+
+    // Grow the map: from a random circle, strike out in a random direction and found a new circle there.
+    addCircle(0, 0);
+    for (let tries = 0; tries < 4000 && circles.length < 12; tries++) {
+      const a = Math.floor(Math.random() * circles.length), A = circles[a];
+      const d = DIRS[Math.floor(Math.random() * 6)];
+      const len = 6 + Math.floor(Math.random() * 7);
+      const q = A.q + d[0] * len, r = A.r + d[1] * len;
+      if (dist(q, r, 0, 0) > MAP_R) continue;
+      if (circles.some(c => dist(q, r, c.q, c.r) < 6)) continue;
+      // the new circle must not sit on or against an existing road
+      if ([[0, 0], ...DIRS].some(([dq, dr]) => cells.has(key(q + dq, r + dr)) || buffer.has(key(q + dq, r + dr)))) continue;
+      const road = straight(A, d, len);
+      if (!road) continue;
+      const b = addCircle(q, r);
+      addRoad(road, a, b);
+      linked.add(a * 100 + b);
+    }
+
+    // Then join any other pairs that happen to line up, nearest first, where the way is clear.
+    const extra = [];
+    for (let a = 0; a < circles.length; a++) for (let b = a + 1; b < circles.length; b++) {
+      const dq = circles[b].q - circles[a].q, dr = circles[b].r - circles[a].r;
+      if (linked.has(a * 100 + b) || (dq !== 0 && dr !== 0 && dq + dr !== 0)) continue;
+      const len = dist(0, 0, dq, dr);
+      if (len <= 16) extra.push({ a, b, len, d: [dq / len, dr / len] });
+    }
+    extra.sort((x, y) => x.len - y.len);
+    for (const e of extra) {
+      const road = straight(circles[e.a], e.d, e.len);
+      if (road) addRoad(road, e.a, e.b);
     }
   })();
 
