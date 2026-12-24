@@ -63,6 +63,12 @@
   // of the faction colors and their lighter road shades.
   const RESOURCES = ['Blue', 'Cyan', 'Lime', 'Brown', 'Navy', 'Black'];
   Object.assign(COLORS, { r0: '#2563ff', r1: '#1fd0e0', r2: '#c4f000', r3: '#8a5a33', r4: '#1e2a78', r5: '#07090c' });
+  // blend a #rrggbb color toward white (t > 0) or black (t < 0)
+  function shade(c, t) {
+    const to = t > 0 ? 255 : 0, a = Math.abs(t);
+    const ch = n => Math.round(parseInt(c.substr(n, 2), 16) * (1 - a) + to * a);
+    return `rgb(${ch(1)}, ${ch(3)}, ${ch(5)})`;
+  }
   // road colors l1..l6: each faction's color lightened toward white
   for (let o = 1; o <= 6; o++) {
     const c = COLORS['c' + o], mix = n => Math.round(parseInt(c.substr(n, 2), 16) * .5 + 255 * .5);
@@ -444,6 +450,24 @@
       }
     }
     for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
+    // Bigger settlements get a sheen: capitals a soft one, metros a strong one with a bright highlight.
+    // Villages stay flat. Each is repainted with a gradient lit from the upper left; the resource hex is left alone.
+    const sx = dx * SPACING, sy = dy * SPACING;
+    for (let j = Math.floor(-oy / sy) - 1; j <= Math.ceil((h - oy) / sy) + 1; j++) {
+      for (let i = Math.floor(-ox / sx - j / 2) - 1; i <= Math.ceil((w - ox) / sx - j / 2) + 1; i++) {
+        const t = tierOf(i, j);
+        if (!t) continue;
+        const x = ox + sx * (i + j / 2), y = oy + sy * j, R = (1 + t) * dx + size;
+        const p = new Path2D();
+        for (let n = 1; n <= 1 + t; n++) for (const [dq, dr] of OUTER[n]) addHex(p, i * SPACING + dq, j * SPACING + dr);
+        const c = COLORS['c' + ownerOf(i, j)];
+        const g = ctx.createRadialGradient(x - R * .35, y - R * .4, 0, x - R * .2, y - R * .2, R * 1.45);
+        if (t === 2) { g.addColorStop(0, shade(c, .92)); g.addColorStop(.22, shade(c, .5)); g.addColorStop(.5, c); g.addColorStop(1, shade(c, -.5)); }
+        else { g.addColorStop(0, shade(c, .5)); g.addColorStop(.45, c); g.addColorStop(1, shade(c, -.25)); }
+        ctx.fillStyle = g;
+        ctx.fill(p);
+      }
+    }
     // border round the board, one hex radius out so it clears the ragged edge
     ctx.lineWidth = 2; ctx.strokeStyle = '#5b7da8';
     ctx.strokeRect(ox - edgeX - size, oy - edgeY - size, 2 * (edgeX + size), 2 * (edgeY + size));
