@@ -29,7 +29,7 @@
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const SQRT3 = Math.sqrt(3);
-  const MIN_SIZE = 4, MAX_SIZE = 300; // hex radius in CSS pixels
+  const MIN_SIZE = 1.5, MAX_SIZE = 300; // hex radius in CSS pixels
 
   const COLORS = { empty: '#20252d', circle: '#1f5fd6', road: '#8cc4ff' };
   const dist = (aq, ar, bq, br) => (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
@@ -169,7 +169,38 @@
       cx.push(rad * Math.cos(a)); cy.push(rad * Math.sin(a));
     }
     // one path per color keeps drawing fast when zoomed far out
-    const paths = { empty: new Path2D(), circle: new Path2D(), road: new Path2D() };
+    const paths = { empty: new Path2D(), road: new Path2D(), circle: new Path2D() };
+    const addHex = (p, q, r) => {
+      const x = ox + dx * (q + r / 2), y = oy + dy * r;
+      p.moveTo(x + cx[0], y + cy[0]);
+      for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
+      p.closePath();
+    };
+    if (size < 5) {
+      // Zoomed far out: too many hexes to visit one by one, so flood the board and
+      // draw only the circles and roads, site by site.
+      ctx.fillStyle = COLORS.empty;
+      ctx.fillRect(0, 0, w, h);
+      const sx = dx * SPACING, sy = dy * SPACING;
+      const jMin = Math.floor(-oy / sy) - 2, jMax = Math.ceil((h - oy) / sy) + 2;
+      for (let j = jMin; j <= jMax; j++) {
+        const iMin = Math.floor(-ox / sx - j / 2) - 2, iMax = Math.ceil((w - ox) / sx - j / 2) + 2;
+        for (let i = iMin; i <= iMax; i++) {
+          const q = i * SPACING, r = j * SPACING;
+          if (hasCircle(i, j)) {
+            addHex(paths.circle, q, r);
+            addHex(paths.circle, q + 1, r); addHex(paths.circle, q - 1, r);
+            addHex(paths.circle, q, r + 1); addHex(paths.circle, q, r - 1);
+            addHex(paths.circle, q + 1, r - 1); addHex(paths.circle, q - 1, r + 1);
+          }
+          for (let axis = 0; axis < 3; axis++) {
+            if (!segment(axis, i, j)) continue;
+            const [di, dj] = AXES[axis];
+            for (let n = 0; n < SPACING; n++) addHex(paths.road, q + di * n, r + dj * n);
+          }
+        }
+      }
+    } else
     for (let r = rMin; r <= rMax; r++) {
       const qMin = Math.floor((0 - ox) / dx - r / 2) - 1;
       const qMax = Math.ceil((w - ox) / dx - r / 2) + 1;
