@@ -394,6 +394,7 @@
   // produces, and one production-bias triangle per level: villages one, cities two, metros three, capitals four.
   // A bias is three weights that add up to 1; how they are used comes later.
   const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'lawyer', 'general'], ['musician', 'actor', 'clergy'], ['leader', 'spy', 'diplomat']];
+  const BIAS_COLORS = ['#5cc8ff', '#3ddc97', '#ff6ad5', '#ffd23f']; // one per kind of bias: sky, green, magenta, gold
   const detail = document.getElementById('detail'), settings = document.getElementById('settings'), list = document.getElementById('list');
   const openSheet = (el) => el.classList.add('open'), closeSheet = (el) => el.classList.remove('open');
   const TV = [[80, 22], [14, 122], [146, 122]]; // triangle corners in the drawing: top, bottom left, bottom right
@@ -423,7 +424,7 @@
     document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
-    for (let n = 0; n <= cell.tier; n++) box.appendChild(triangle(BIAS[n], set[n], COLORS['c' + cell.owner]));
+    for (let n = 0; n <= cell.tier; n++) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
     openSheet(detail);
   }
   // Rename: two clicks (or taps) on the name within half a second turn it into a text box.
@@ -449,7 +450,7 @@
   });
   function triangle(names, wts, color) {
     const svg = el('svg', { viewBox: '0 0 160 140' });
-    svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: 'rgba(255,255,255,.07)', stroke: 'rgba(255,255,255,.45)', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
+    svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .16, stroke: color, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }));
     const labels = [el('text', { x: 80, y: 13, 'text-anchor': 'middle' }), el('text', { x: 2, y: 136, 'text-anchor': 'start' }), el('text', { x: 158, y: 136, 'text-anchor': 'end' })];
     labels.forEach(t => svg.appendChild(t));
     const dot = el('circle', { r: 7, fill: color, stroke: '#fff', 'stroke-width': 2 });
@@ -480,7 +481,7 @@
     const P = [[13, 2.5], [1.5, 22], [24.5, 22]];
     const svg = el('svg', { viewBox: '0 0 26 24' });
     svg.appendChild(el('title', {}, label));
-    svg.appendChild(el('polygon', { points: P.map(p => p.join(',')).join(' '), fill: 'rgba(255,255,255,.07)', stroke: 'rgba(255,255,255,.4)', 'stroke-width': .8, 'stroke-linejoin': 'round' }));
+    svg.appendChild(el('polygon', { points: P.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .16, stroke: color, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
     svg.appendChild(el('circle', { r: 2.6, fill: color, stroke: '#fff', 'stroke-width': .8,
       cx: wts[0] * P[0][0] + wts[1] * P[1][0] + wts[2] * P[2][0], cy: wts[0] * P[0][1] + wts[1] * P[1][1] + wts[2] * P[2][1] }));
     return svg;
@@ -511,7 +512,7 @@
       nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
       const minis = document.createElement('div'); minis.className = 'minis';
       const set = biasOf(s);
-      for (let n = 0; n <= s.tier; n++) minis.appendChild(miniTri(set[n], color, BIAS[n].map((w, k) => `${w} ${Math.round(set[n][k] * 100)}`).join(', ')));
+      for (let n = 0; n <= s.tier; n++) minis.appendChild(miniTri(set[n], BIAS_COLORS[n], BIAS[n].map((w, k) => `${w} ${Math.round(set[n][k] * 100)}`).join(', ')));
       row.appendChild(minis);
       row.addEventListener('click', () => {
         closeSheet(list);
