@@ -11,12 +11,18 @@
   #info { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap;
     background: rgba(17,17,17,.92); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
     padding: 8px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  #zoom { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; width: min(320px, calc(100vw - 48px)); box-sizing: border-box;
+    padding: 8px 14px; background: rgba(17,17,17,.88); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
+    color: #cfd8e6; font: 18px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
+  #zoom input { flex: 1; min-width: 0; margin: 0; height: 28px; accent-color: #8cc4ff; touch-action: none; }
   #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="info"></div>
+<div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -196,8 +202,21 @@
     ox = px - (px - ox) * k;
     oy = py - (py - oy) * k;
     size = next;
+    syncSlider();
     requestDraw();
   }
+
+  // Zoom slider: even steps along it feel even, so it works in multiples rather than pixels.
+  const slider = document.getElementById('zoomRange');
+  const SPAN = Math.log(MAX_SIZE / MIN_SIZE);
+  function syncSlider() { slider.value = Math.round(Math.log(size / MIN_SIZE) / SPAN * 1000); }
+  slider.addEventListener('input', () => {
+    const target = MIN_SIZE * Math.exp(slider.value / 1000 * SPAN);
+    const k = target / size;
+    ox = w / 2 - (w / 2 - ox) * k; oy = h / 2 - (h / 2 - oy) * k; // about the middle of the screen
+    size = target;
+    requestDraw();
+  });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -264,6 +283,7 @@
 
   window.addEventListener('resize', resize);
   resize();
+  syncSlider();
 })();
 </script>
 </body>
