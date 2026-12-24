@@ -240,7 +240,7 @@
     w = nw; h = nh;
     maxSize = Math.max(10, Math.min(w, h) / 40);
     minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
-    size = first ? maxSize : Math.min(maxSize, Math.max(minSize, size));
+    size = first ? minSize : Math.min(maxSize, Math.max(minSize, size));
     const mw = mini.clientWidth, mh = mini.clientHeight;
     mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
     mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
