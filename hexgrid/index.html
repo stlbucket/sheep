@@ -105,39 +105,69 @@
   })();
   const ownerOf = (i, j) => owners.get(okey(i, j)) || 0;
 
-  // Is the lattice step from site (i, j) along an axis part of a road? Returns its two end circles, or null.
-  const segments = new Map();
-  function segment(axis, i, j) {
-    const k = ((i + 131072) * 262144 + (j + 131072)) * 4 + axis;
-    let seg = segments.get(k);
-    if (seg !== undefined) return seg;
-    seg = null;
-    const [di, dj] = AXES[axis];
-    let a = null, b = null, back = 0;
-    for (; back < MAX_SPANS; back++) {
-      const pi = i - back * di, pj = j - back * dj;
-      if (hasCircle(pi, pj)) { a = [pi, pj]; break; }
-      if (through(pi, pj) !== axis) break;
-    }
-    if (a) {
-      for (let f = 1; f <= MAX_SPANS - back; f++) {
-        const pi = i + f * di, pj = j + f * dj;
-        if (hasCircle(pi, pj)) { b = [pi, pj]; break; }
-        if (through(pi, pj) !== axis) break;
+  // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
+  // and every faction circle has at least one road.
+  const segs = new Map();         // lattice step (axis, i, j) -> the road it belongs to
+  const usedThrough = new Map();  // empty site a road passes through -> that road's axis
+  const degree = new Map();       // circle -> how many roads it has
+  const skey = (axis, i, j) => okey(i, j) * 4 + axis;
+  let roadTotal = 0;
+  (function buildRoads() {
+    const addRoad = (axis, a, n) => { // from site a, n lattice steps along the axis
+      const [di, dj] = AXES[axis], b = [a[0] + di * n, a[1] + dj * n], road = { type: 'road', a, b };
+      for (let t = 0; t < n; t++) {
+        segs.set(skey(axis, a[0] + di * t, a[1] + dj * t), road);
+        if (t > 0) usedThrough.set(okey(a[0] + di * t, a[1] + dj * t), axis);
+      }
+      degree.set(okey(a[0], a[1]), (degree.get(okey(a[0], a[1])) || 0) + 1);
+      degree.set(okey(b[0], b[1]), (degree.get(okey(b[0], b[1])) || 0) + 1);
+      roadTotal++;
+    };
+    // First pass: the usual random roads, skipping anything that would end at a neutral circle.
+    for (const s of siteList) {
+      if (!s.owner) continue;
+      for (let axis = 0; axis < 3; axis++) {
+        const [di, dj] = AXES[axis];
+        for (let f = 1; f <= MAX_SPANS; f++) {
+          const pi = s.i + di * f, pj = s.j + dj * f;
+          if (hasCircle(pi, pj)) {
+            if (ownerOf(pi, pj) && hash(s.i * 3 + axis, s.j, 3) < 88) addRoad(axis, [s.i, s.j], f);
+            break;
+          }
+          if (through(pi, pj) !== axis) break;
+        }
       }
     }
-    if (a && b && hash(a[0] * 3 + axis, a[1], 3) < 88) seg = { type: 'road', a, b };
-    if (segments.size > 200000) segments.clear();
-    segments.set(k, seg);
-    return seg;
-  }
+    // Second pass: a faction circle left with no road gets the shortest one that crosses nothing.
+    // If there is no such road, it has no faction neighbor in reach and reverts to neutral.
+    for (const s of siteList) {
+      if (!s.owner || degree.get(okey(s.i, s.j))) continue;
+      let best = null;
+      for (let axis = 0; axis < 3; axis++) for (const sign of [1, -1]) {
+        const di = AXES[axis][0] * sign, dj = AXES[axis][1] * sign;
+        for (let f = 1; f <= 4; f++) {
+          const pi = s.i + di * f, pj = s.j + dj * f;
+          if (!siteOnBoard(pi, pj)) break;
+          if (hasCircle(pi, pj)) {
+            if (ownerOf(pi, pj) && (!best || f < best.n)) best = { axis, n: f, from: sign > 0 ? [s.i, s.j] : [pi, pj] };
+            break;
+          }
+          const u = usedThrough.get(okey(pi, pj));
+          if (u !== undefined && u !== axis) break; // another road already runs through here
+        }
+      }
+      if (best) addRoad(best.axis, best.from, best.n);
+      else { s.owner = 0; owners.set(okey(s.i, s.j), 0); }
+    }
+  })();
+  const segment = (axis, i, j) => segs.get(skey(axis, i, j)) || null;
 
   function cellAt(q, r) {
     const i = Math.round(q / SPACING), j = Math.round(r / SPACING);
     const d = dist(q, r, i * SPACING, j * SPACING);
     if (d <= 1 && hasCircle(i, j)) return { type: 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), site: [i, j], center: d === 0 };
     const mq = mod(q, SPACING), mr = mod(r, SPACING);
-    if (mq === 0 && mr === 0) { const t = through(i, j); return t < 0 ? null : segment(t, i, j); }
+    if (mq === 0 && mr === 0) { const t = usedThrough.get(okey(i, j)); return t === undefined ? null : segment(t, i, j); }
     if (mr === 0) return segment(0, Math.floor(q / SPACING), r / SPACING);
     if (mq === 0) return segment(1, q / SPACING, Math.floor(r / SPACING));
     if (mod(q + r, SPACING) === 0) { const fi = Math.floor(q / SPACING); return segment(2, fi, (q + r) / SPACING - fi); }
