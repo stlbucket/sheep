@@ -462,14 +462,31 @@
     box.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') finish(true); else if (ev.key === 'Escape') finish(false); });
     box.addEventListener('blur', () => finish(true));
   });
+  // Shading for a bias triangle: the color deepens towards each corner in step with that corner's share.
+  let gradN = 0;
+  function cornerShade(svg, P, color, reach) {
+    const defs = el('defs', {}), pts = P.map(p => p.join(',')).join(' ');
+    svg.appendChild(defs);
+    const stops = P.map(([x, y]) => {
+      const id = 'tg' + (gradN++), g = el('radialGradient', { id, gradientUnits: 'userSpaceOnUse', cx: x, cy: y, r: reach });
+      const a = el('stop', { offset: 0, 'stop-color': color });
+      g.appendChild(a); g.appendChild(el('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }));
+      defs.appendChild(g);
+      svg.appendChild(el('polygon', { points: pts, fill: `url(#${id})` }));
+      return a;
+    });
+    return (wts) => stops.forEach((st, k) => st.setAttribute('stop-opacity', Math.min(1, wts[k] * 1.15)));
+  }
   function triangle(names, wts, color) {
     const svg = el('svg', { viewBox: '0 0 160 140' });
-    svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .16, stroke: color, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }));
+    svg.appendChild(el('polygon', { points: TV.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .08, stroke: color, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }));
+    const shadeTo = cornerShade(svg, TV, color, 125);
     const labels = [el('text', { x: 80, y: 13, 'text-anchor': 'middle' }), el('text', { x: 2, y: 136, 'text-anchor': 'start' }), el('text', { x: 158, y: 136, 'text-anchor': 'end' })];
     labels.forEach(t => svg.appendChild(t));
     const dot = el('circle', { r: 7, fill: color, stroke: '#fff', 'stroke-width': 2 });
     svg.appendChild(dot);
     const show = () => {
+      shadeTo(wts);
       dot.setAttribute('cx', wts[0] * TV[0][0] + wts[1] * TV[1][0] + wts[2] * TV[2][0]);
       dot.setAttribute('cy', wts[0] * TV[0][1] + wts[1] * TV[1][1] + wts[2] * TV[2][1]);
       const pct = wts.map(v => Math.round(v * 100)); pct[0] = 100 - pct[1] - pct[2];
@@ -495,7 +512,8 @@
     const P = [[13, 2.5], [1.5, 22], [24.5, 22]];
     const svg = el('svg', { viewBox: '0 0 26 24' });
     svg.appendChild(el('title', {}, label));
-    svg.appendChild(el('polygon', { points: P.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .16, stroke: color, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+    svg.appendChild(el('polygon', { points: P.map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': .08, stroke: color, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
+    cornerShade(svg, P, color, 22)(wts);
     svg.appendChild(el('circle', { r: 2.6, fill: color, stroke: '#fff', 'stroke-width': .8,
       cx: wts[0] * P[0][0] + wts[1] * P[1][0] + wts[2] * P[2][0], cy: wts[0] * P[0][1] + wts[1] * P[1][1] + wts[2] * P[2][1] }));
     return svg;
