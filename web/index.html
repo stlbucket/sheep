@@ -11,6 +11,7 @@
 
   TO ADD A LINK: copy one <a class="door"> block in <main> below.
   The game lives in sheep/ (its own menu is sheep/index.html); the music page is bucket-music.html.
+  LBS lives in ../lbs/ (top level of the repo, not under web/): a build of the limebike-sicario project, copied in with its `pnpm lbs:copy`, never edited by hand.
   The dice jam lives in song-dice/: a build of ~/function-bucket/song-dice (Nuxt), copied in with `npm run dice:copy`, never edited by hand.
 -->
 <style>
@@ -86,7 +87,7 @@
 
 <header class="wrap">
   <h1>function-bucket</h1>
-  <p>Things Bucket makes: a sheepdog game, a lot of bass lines and a dice jam.</p>
+  <p>Things Bucket makes: a sheepdog game, a lot of bass lines, a dice jam and a game prototype.</p>
 </header>
 
 <main class="wrap">
@@ -107,6 +108,12 @@
     <h2>Extra Thick Dice Jam</h2>
     <p>One button rolls a jam to play: key, tonality, mode, chord movement, tempo and meter, each off a twenty-sided die. The rules are on the second tab.</p>
     <span class="go">roll &rarr;</span>
+  </a>
+  <a class="door" href="../lbs/">
+    <span class="kind">Prototype</span>
+    <h2>LBS</h2>
+    <p>An early look at a game of territory: a random 3D structure of twelve-sided nodes joined by tubes, held by four colours. Drag to turn it, pinch to zoom, tap a node to centre on it. Installs to your home screen.</p>
+    <span class="go">look around &rarr;</span>
   </a>
 </main>
 
