@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hexgrid</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  #info { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap;
+    background: rgba(17,17,17,.92); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
+    padding: 8px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+  #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info"></div>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const SQRT3 = Math.sqrt(3);
+  const MIN_SIZE = 5, MAX_SIZE = 300; // hex radius in CSS pixels
+
+  // 7 random colors, new on every load: hues spread round the wheel from a random start.
+  const start = Math.random() * 360;
+  const palette = Array.from({ length: 7 }, (_, i) => {
+    const hue = (start + i * (360 / 7) + (Math.random() - 0.5) * 30 + 360) % 360;
+    const sat = 55 + Math.random() * 35;
+    const lit = 40 + Math.random() * 25;
+    return `hsl(${hue.toFixed(0)} ${sat.toFixed(0)}% ${lit.toFixed(0)}%)`;
+  });
+  const seed = (Math.random() * 0xffffffff) >>> 0;
+
+  // Stable color per hex, so the grid is endless and a hex keeps its color while you move.
+  function colorIndex(q, r) {
+    let h = seed ^ Math.imul(q, 0x9e3779b1) ^ Math.imul(r, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return ((h ^ (h >>> 16)) >>> 0) % 7;
+  }
+
+  let size = 36;          // hex radius, CSS pixels
+  let ox = 0, oy = 0;     // screen position of world origin
+  let w = 0, h = 0, queued = false;
+  let selected = null;    // {q, r} of the clicked hex
+  const info = document.getElementById('info');
+
+  // Which hex is under a screen point (axial coordinates, cube rounding).
+  function hexAt(px, py) {
+    const x = (px - ox) / size, y = (py - oy) / size;
+    const fq = SQRT3 / 3 * x - y / 3, fr = 2 / 3 * y, fs = -fq - fr;
+    let q = Math.round(fq), r = Math.round(fr);
+    const s = Math.round(fs);
+    const dq = Math.abs(q - fq), dr = Math.abs(r - fr), ds = Math.abs(s - fs);
+    if (dq > dr && dq > ds) q = -r - s; else if (dr > ds) r = -q - s;
+    return { q, r };
+  }
+
+  function select(hex) {
+    if (selected && hex && selected.q === hex.q && selected.r === hex.r) hex = null; // same hex again closes it
+    selected = hex;
+    if (hex) {
+      const i = colorIndex(hex.q, hex.r);
+      info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div><span class="sw" style="background:${palette[i]}"></span>color ${i + 1} of 7</div><div>${palette[i]}</div>`;
+      info.style.display = 'block';
+    } else {
+      info.style.display = 'none';
+    }
+    requestDraw();
+  }
+
+  // Keep the popup pinned to its hex: above it, or below when there is no room.
+  function placeInfo() {
+    if (!selected) return;
+    const x = ox + SQRT3 * size * (selected.q + selected.r / 2), y = oy + 1.5 * size * selected.r;
+    const bw = info.offsetWidth, bh = info.offsetHeight;
+    const left = Math.min(Math.max(x - bw / 2, 6), w - bw - 6);
+    const top = y - size - bh - 8 >= 6 ? y - size - bh - 8 : y + size + 8;
+    info.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  }
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const first = w === 0;
+    const nw = window.innerWidth, nh = window.innerHeight;
+    if (first) { ox = nw / 2; oy = nh / 2; } else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
+    w = nw; h = nh;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function requestDraw() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; draw(); });
+  }
+
+  function draw() {
+    ctx.fillStyle = '#111';
+    ctx.fillRect(0, 0, w, h);
+    const dx = SQRT3 * size, dy = 1.5 * size;
+    const rMin = Math.floor((0 - oy) / dy) - 1, rMax = Math.ceil((h - oy) / dy) + 1;
+    const gap = size > 10 ? Math.min(2, size * 0.05) : 0;
+    const rad = size - gap;
+    // corner offsets of a pointy-top hex
+    const cx = [], cy = [];
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 180 * (60 * i - 30);
+      cx.push(rad * Math.cos(a)); cy.push(rad * Math.sin(a));
+    }
+    // one path per color keeps drawing fast when zoomed far out
+    const paths = palette.map(() => new Path2D());
+    for (let r = rMin; r <= rMax; r++) {
+      const qMin = Math.floor((0 - ox) / dx - r / 2) - 1;
+      const qMax = Math.ceil((w - ox) / dx - r / 2) + 1;
+      const y = oy + dy * r;
+      for (let q = qMin; q <= qMax; q++) {
+        const x = ox + dx * (q + r / 2);
+        const p = paths[colorIndex(q, r)];
+        p.moveTo(x + cx[0], y + cy[0]);
+        for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
+        p.closePath();
+      }
+    }
+    for (let i = 0; i < 7; i++) { ctx.fillStyle = palette[i]; ctx.fill(paths[i]); }
+    if (selected) {
+      const x = ox + dx * (selected.q + selected.r / 2), y = oy + dy * selected.r;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) ctx.lineTo(x + cx[i], y + cy[i]);
+      ctx.closePath();
+      ctx.lineWidth = Math.max(2, size * 0.08);
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+      placeInfo();
+    }
+  }
+
+  // Zoom about a screen point, so the hex under the cursor or fingers stays put.
+  function zoomAt(px, py, factor) {
+    const next = Math.min(MAX_SIZE, Math.max(MIN_SIZE, size * factor));
+    const k = next / size;
+    ox = px - (px - ox) * k;
+    oy = py - (py - oy) * k;
+    size = next;
+    requestDraw();
+  }
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // Drag to pan, pinch to zoom.
+  const pointers = new Map();
+  let lastDist = 0, lastMid = null;
+  let tap = null; // start point of a press that may turn out to be a click
+
+  function pinchState() {
+    const [a, b] = [...pointers.values()];
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.classList.add('dragging');
+    tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : null;
+    if (pointers.size === 2) { const s = pinchState(); lastDist = s.dist; lastMid = s.mid; }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap = null;
+    if (pointers.size === 1) {
+      ox += e.clientX - p.x; oy += e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      requestDraw();
+    } else if (pointers.size === 2) {
+      p.x = e.clientX; p.y = e.clientY;
+      const s = pinchState();
+      ox += s.mid.x - lastMid.x; oy += s.mid.y - lastMid.y;
+      if (lastDist > 0) zoomAt(s.mid.x, s.mid.y, s.dist / lastDist);
+      lastDist = s.dist; lastMid = s.mid;
+      requestDraw();
+    }
+  });
+
+  function release(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) canvas.classList.remove('dragging');
+  }
+  canvas.addEventListener('pointerup', (e) => {
+    const wasTap = tap && pointers.has(e.pointerId);
+    release(e);
+    if (wasTap) select(hexAt(e.clientX, e.clientY));
+    tap = null;
+  });
+  canvas.addEventListener('pointercancel', release);
+
+  // Safari trackpad pinch
+  let gestureBase = 1;
+  canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = 1; });
+  canvas.addEventListener('gesturechange', (e) => {
+    e.preventDefault();
+    if (pointers.size < 2) zoomAt(e.clientX, e.clientY, e.scale / gestureBase);
+    gestureBase = e.scale;
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+})();
+</script>
+</body>
+</html>
