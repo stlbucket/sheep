@@ -88,6 +88,7 @@
 <div id="btns">
 <button class="ib" id="openSettings" aria-label="Settings"><svg viewBox="-12 -12 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle r="7.5" stroke-width="4" stroke-dasharray="2.945 2.945"/><circle r="5" stroke-width="2.4"/></svg></button>
 <button class="ib" id="openList" aria-label="Settlements by faction"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="4" cy="6" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="4" cy="18" r="2"/><rect x="9" y="5" width="13" height="2" rx="1"/><rect x="9" y="11" width="13" height="2" rx="1"/><rect x="9" y="17" width="13" height="2" rx="1"/></svg></button>
+<button class="ib" id="regen" aria-label="New board"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3.5v5h-5"/></svg></button>
 </div>
 </div></div>
 <div class="sheet" id="detail"><header><h3 id="detailTitle"></h3><button class="x" aria-label="Close">&times;</button></header>
@@ -149,7 +150,7 @@
   const SPACING = 8;
   const MAX_SPANS = 3;                    // longest road, in lattice steps
   const AXES = [[1, 0], [0, 1], [1, -1]]; // the three road directions, in lattice steps
-  const seed = (Math.random() * 0xffffffff) >>> 0;
+  let seed = (Math.random() * 0xffffffff) >>> 0;
   function hashRaw(a, b, salt) {
     let h = seed ^ Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35);
     h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
@@ -846,6 +847,21 @@
     select(null);
     requestDraw();
   }
+  // New board: a fresh deal, with every slider nudged at random by up to a tenth of its range and any number of factions.
+  document.getElementById('regen').addEventListener('click', () => {
+    for (const r of [boardRange, nodesRange, neutralRange, enclaveRange]) {
+      const lo = +r.min, hi = +r.max, step = +r.step;
+      const v = +r.value + (Math.random() * 2 - 1) * (hi - lo) * .1;
+      r.value = Math.min(hi, Math.max(lo, lo + Math.round((v - lo) / step) * step));
+    }
+    factionsSel.value = 2 + Math.floor(Math.random() * 5);
+    seed = (Math.random() * 0xffffffff) >>> 0;
+    bias.clear(); renamed.clear();
+    applySettings();
+    minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
+    size = minSize; ox = w / 2; oy = h / 2; syncSlider(); // back to the whole board
+    requestDraw();
+  });
   factionsSel.addEventListener('change', applySettings);
   neutralRange.addEventListener('input', applySettings);
   enclaveRange.addEventListener('input', applySettings);
