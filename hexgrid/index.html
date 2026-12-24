@@ -22,25 +22,97 @@
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
   const SQRT3 = Math.sqrt(3);
-  const MIN_SIZE = 5, MAX_SIZE = 300; // hex radius in CSS pixels
+  const MIN_SIZE = 4, MAX_SIZE = 300; // hex radius in CSS pixels
 
-  // 7 random colors, new on every load: hues spread round the wheel from a random start.
-  const start = Math.random() * 360;
-  const palette = Array.from({ length: 7 }, (_, i) => {
-    const hue = (start + i * (360 / 7) + (Math.random() - 0.5) * 30 + 360) % 360;
-    const sat = 55 + Math.random() * 35;
-    const lit = 40 + Math.random() * 25;
-    return `hsl(${hue.toFixed(0)} ${sat.toFixed(0)}% ${lit.toFixed(0)}%)`;
-  });
-  const seed = (Math.random() * 0xffffffff) >>> 0;
+  const COLORS = { empty: '#20252d', circle: '#1f5fd6', road: '#8cc4ff' };
+  const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+  const MAP_R = 18;            // circles sit within this many hexes of the origin
+  const EXT = MAP_R + 6;       // roads may wander this far out
+  const key = (q, r) => (q + 512) * 1024 + (r + 512);
+  const dist = (aq, ar, bq, br) => (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2;
 
-  // Stable color per hex, so the grid is endless and a hex keeps its color while you move.
-  function colorIndex(q, r) {
-    let h = seed ^ Math.imul(q, 0x9e3779b1) ^ Math.imul(r, 0x85ebca6b);
-    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
-    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
-    return ((h ^ (h >>> 16)) >>> 0) % 7;
-  }
+  // The map: a fresh random one on every load.
+  const circles = [];          // {q, r} centers
+  const cells = new Map();     // key -> {type: 'circle'|'road', circle, center, from, to}
+  const buffer = new Set();    // hexes roads keep clear of: beside other roads, around other circles
+  let roadCount = 0;
+
+  (function generate() {
+    for (let tries = 0; tries < 4000 && circles.length < 12; tries++) {
+      const q = Math.floor(Math.random() * (2 * MAP_R + 1)) - MAP_R;
+      const r = Math.floor(Math.random() * (2 * MAP_R + 1)) - MAP_R;
+      if (dist(q, r, 0, 0) > MAP_R) continue;
+      if (circles.some(c => dist(q, r, c.q, c.r) < 7)) continue;
+      circles.push({ q, r });
+    }
+    circles.forEach((c, i) => {
+      cells.set(key(c.q, c.r), { type: 'circle', circle: i, center: true });
+      for (const [dq, dr] of DIRS) cells.set(key(c.q + dq, c.r + dr), { type: 'circle', circle: i, center: false });
+      for (let dq = -2; dq <= 2; dq++) for (let dr = -2; dr <= 2; dr++)
+        if (dist(dq, dr, 0, 0) === 2) buffer.add(key(c.q + dq, c.r + dr));
+    });
+
+    // Candidate roads: each circle to its three nearest, shortest first.
+    const seen = new Set(), edges = [];
+    circles.forEach((c, i) => {
+      circles.map((o, j) => ({ j, d: dist(c.q, c.r, o.q, o.r) })).filter(e => e.j !== i)
+        .sort((x, y) => x.d - y.d).slice(0, 3).forEach(e => {
+          const a = Math.min(i, e.j), b = Math.max(i, e.j), id = a * 100 + b;
+          if (!seen.has(id)) { seen.add(id); edges.push({ a, b, d: e.d }); }
+        });
+    });
+    edges.sort((x, y) => x.d - y.d);
+
+    for (const { a, b, d } of edges) {
+      const A = circles[a], B = circles[b];
+      const passable = (q, r) => {
+        if (dist(q, r, 0, 0) > EXT) return false;
+        const k = key(q, r), cell = cells.get(k);
+        if (cell) return cell.type === 'circle' && (cell.circle === a || cell.circle === b);
+        if (dist(q, r, A.q, A.r) <= 2 || dist(q, r, B.q, B.r) <= 2) return true;
+        return !buffer.has(k);
+      };
+      // Flood out from B, then walk down from A hugging the straight line between them.
+      const steps = new Map([[key(B.q, B.r), 0]]);
+      let frontier = [[B.q, B.r]];
+      while (frontier.length && !steps.has(key(A.q, A.r))) {
+        const next = [];
+        for (const [q, r] of frontier) {
+          const n = steps.get(key(q, r)) + 1;
+          for (const [dq, dr] of DIRS) {
+            const k = key(q + dq, r + dr);
+            if (!steps.has(k) && passable(q + dq, r + dr)) { steps.set(k, n); next.push([q + dq, r + dr]); }
+          }
+        }
+        frontier = next;
+      }
+      if (!steps.has(key(A.q, A.r))) continue;
+      const px = (q, r) => q + r / 2, py = r => r * SQRT3 / 2;
+      const lx = px(B.q, B.r) - px(A.q, A.r), ly = py(B.r) - py(A.r), ll = Math.hypot(lx, ly);
+      const off = (q, r) => Math.abs((px(q, r) - px(A.q, A.r)) * ly - (py(r) - py(A.r)) * lx) / ll;
+      const road = [];
+      let q = A.q, r = A.r;
+      while (steps.get(key(q, r)) > 0) {
+        const n = steps.get(key(q, r)) - 1;
+        let best = null;
+        for (const [dq, dr] of DIRS) {
+          if (steps.get(key(q + dq, r + dr)) !== n) continue;
+          const o = off(q + dq, r + dr);
+          if (!best || o < best.o) best = { q: q + dq, r: r + dr, o };
+        }
+        q = best.q; r = best.r;
+        if (!cells.has(key(q, r))) road.push([q, r]);
+      }
+      if (road.length > d * 1.6) continue; // too much of a detour
+      roadCount++;
+      for (const [rq, rr] of road) {
+        cells.set(key(rq, rr), { type: 'road', from: a, to: b });
+        for (const [dq, dr] of DIRS) buffer.add(key(rq + dq, rr + dr));
+      }
+    }
+  })();
+
+  const cellAt = (q, r) => (Math.abs(q) < 500 && Math.abs(r) < 500 && cells.get(key(q, r))) || null;
 
   let size = 36;          // hex radius, CSS pixels
   let ox = 0, oy = 0;     // screen position of world origin
@@ -63,8 +135,12 @@
     if (selected && hex && selected.q === hex.q && selected.r === hex.r) hex = null; // same hex again closes it
     selected = hex;
     if (hex) {
-      const i = colorIndex(hex.q, hex.r);
-      info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div><span class="sw" style="background:${palette[i]}"></span>color ${i + 1} of 7</div><div>${palette[i]}</div>`;
+      const cell = cellAt(hex.q, hex.r);
+      const type = cell ? cell.type : 'empty';
+      const what = !cell ? 'empty'
+        : cell.type === 'circle' ? `circle ${cell.circle + 1}${cell.center ? ' (center)' : ''}`
+        : `road, circle ${cell.from + 1} to ${cell.to + 1}`;
+      info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div><span class="sw" style="background:${COLORS[type]}"></span>${what}</div>`;
       info.style.display = 'block';
     } else {
       info.style.display = 'none';
@@ -86,7 +162,13 @@
     const dpr = window.devicePixelRatio || 1;
     const first = w === 0;
     const nw = window.innerWidth, nh = window.innerHeight;
-    if (first) { ox = nw / 2; oy = nh / 2; } else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
+    if (first) {
+      // Fit the whole map on screen, centered.
+      const xs = circles.map(c => SQRT3 * (c.q + c.r / 2)), ys = circles.map(c => 1.5 * c.r);
+      const x0 = Math.min(0, ...xs), x1 = Math.max(0, ...xs), y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys);
+      size = Math.min(36, Math.max(MIN_SIZE, Math.min(nw / (x1 - x0 + 8), nh / (y1 - y0 + 8))));
+      ox = nw / 2 - size * (x0 + x1) / 2; oy = nh / 2 - size * (y0 + y1) / 2;
+    } else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
     w = nw; h = nh;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
@@ -105,7 +187,7 @@
     ctx.fillRect(0, 0, w, h);
     const dx = SQRT3 * size, dy = 1.5 * size;
     const rMin = Math.floor((0 - oy) / dy) - 1, rMax = Math.ceil((h - oy) / dy) + 1;
-    const gap = size > 10 ? Math.min(2, size * 0.05) : 0;
+    const gap = Math.min(2, size * 0.06);
     const rad = size - gap;
     // corner offsets of a pointy-top hex
     const cx = [], cy = [];
@@ -114,20 +196,21 @@
       cx.push(rad * Math.cos(a)); cy.push(rad * Math.sin(a));
     }
     // one path per color keeps drawing fast when zoomed far out
-    const paths = palette.map(() => new Path2D());
+    const paths = { empty: new Path2D(), circle: new Path2D(), road: new Path2D() };
     for (let r = rMin; r <= rMax; r++) {
       const qMin = Math.floor((0 - ox) / dx - r / 2) - 1;
       const qMax = Math.ceil((w - ox) / dx - r / 2) + 1;
       const y = oy + dy * r;
       for (let q = qMin; q <= qMax; q++) {
         const x = ox + dx * (q + r / 2);
-        const p = paths[colorIndex(q, r)];
+        const cell = cellAt(q, r);
+        const p = paths[cell ? cell.type : 'empty'];
         p.moveTo(x + cx[0], y + cy[0]);
         for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
         p.closePath();
       }
     }
-    for (let i = 0; i < 7; i++) { ctx.fillStyle = palette[i]; ctx.fill(paths[i]); }
+    for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
     if (selected) {
       const x = ox + dx * (selected.q + selected.r / 2), y = oy + dy * selected.r;
       ctx.beginPath();
