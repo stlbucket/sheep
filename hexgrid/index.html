@@ -59,6 +59,10 @@
   let ENCLAVE = 1;        // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
   const COLORS = { empty: '#20252d', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
+  // Six resources, one per circle, shown on its center hex. Placeholder colors, picked to stay clear
+  // of the faction colors and their lighter road shades.
+  const RESOURCES = ['Blue', 'Cyan', 'Lime', 'Brown', 'Navy', 'Black'];
+  Object.assign(COLORS, { r0: '#2563ff', r1: '#1fd0e0', r2: '#c4f000', r3: '#8a5a33', r4: '#1e2a78', r5: '#07090c' });
   // road colors l1..l6: each faction's color lightened toward white
   for (let o = 1; o <= 6; o++) {
     const c = COLORS['c' + o], mix = n => Math.round(parseInt(c.substr(n, 2), 16) * .5 + 255 * .5);
@@ -127,6 +131,7 @@
     }
   }
   const ownerOf = (i, j) => owners.get(okey(i, j)) || 0;
+  const resourceOf = (i, j) => hashRaw(i, j, 70) % 6; // fixed for the map, whoever owns the circle
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
   // and every faction circle has at least one road.
@@ -205,7 +210,7 @@
   function cellAt(q, r) {
     const i = Math.round(q / SPACING), j = Math.round(r / SPACING);
     const d = dist(q, r, i * SPACING, j * SPACING);
-    if (d <= 1 && hasCircle(i, j)) return { type: 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), site: [i, j], center: d === 0 };
+    if (d <= 1 && hasCircle(i, j)) return { type: d === 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
     const mq = mod(q, SPACING), mr = mod(r, SPACING);
     if (mq === 0 && mr === 0) { const t = usedThrough.get(okey(i, j)); return t === undefined ? null : roadCell(segment(t, i, j), q, r); }
     if (mr === 0) return roadCell(segment(0, Math.floor(q / SPACING), r / SPACING), q, r);
@@ -245,7 +250,9 @@
       const what = !cell ? 'empty'
         : cell.circle ? `${FACTIONS[cell.owner]} circle ${cell.site.join(',')}${cell.center ? ' (center)' : ''}`
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
-      info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div><span class="sw" style="background:${COLORS[type]}"></span>${what}</div>`;
+      const sw = c => `<span class="sw" style="background:${c}"></span>`;
+      info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
+        + (cell && cell.circle ? `<div>${sw(COLORS['r' + cell.resource])}resource: ${RESOURCES[cell.resource]}</div>` : '');
       info.style.display = 'block';
     } else {
       info.style.display = 'none';
@@ -348,6 +355,7 @@
     const paths = { empty: new Path2D(), road: new Path2D() };
     for (let o = 1; o <= NF; o++) paths['l' + o] = new Path2D();
     for (let o = 0; o <= NF; o++) paths['c' + o] = new Path2D();
+    for (let k = 0; k < 6; k++) paths['r' + k] = new Path2D();
     const addHex = (p, q, r) => {
       const x = ox + dx * (q + r / 2), y = oy + dy * r;
       p.moveTo(x + cx[0], y + cy[0]);
@@ -367,7 +375,7 @@
           const q = i * SPACING, r = j * SPACING;
           if (hasCircle(i, j)) {
             const pc = paths['c' + ownerOf(i, j)];
-            addHex(pc, q, r);
+            addHex(paths['r' + resourceOf(i, j)], q, r);
             addHex(pc, q + 1, r); addHex(pc, q - 1, r);
             addHex(pc, q, r + 1); addHex(pc, q, r - 1);
             addHex(pc, q + 1, r - 1); addHex(pc, q - 1, r + 1);
