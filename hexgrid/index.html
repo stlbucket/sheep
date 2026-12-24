@@ -220,7 +220,7 @@
     return true;
   }
 
-  // Shipping lanes. A metro or capital with water within two hexes of its edge is a port. Each port is joined
+  // Shipping lanes. A city, metro or capital with water within two hexes of its edge is a port. Each port is joined
   // to its two nearest ports by sea: a path of water hexes, found by spreading out over the water, that is free
   // to turn and go round land.
   let lanes = [];
@@ -243,7 +243,7 @@
     lanes = [];
     const ports = [];
     for (const s of siteList) {
-      if (s.tier < 2) continue;
+      if (s.tier < 1) continue; // villages have no harbor
       // Water right at the edge makes it a port as it stands. Water up to three hexes further off does too:
       // a one-hex inlet is dug in to the edge, as long as no road or settlement is in the way.
       const q0 = s.i * SPACING, r0 = s.j * SPACING, near = s.tier + 3;
