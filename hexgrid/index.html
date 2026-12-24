@@ -6,27 +6,28 @@
 <title>Hexgrid</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
-  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
-  canvas.dragging { cursor: grabbing; }
-  #mini { position: fixed; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top));
-    border: 1px solid rgba(255,255,255,.35); border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,.5); touch-action: none; cursor: pointer; }
+  #c { position: fixed; left: 0; display: block; width: 100vw; touch-action: none; cursor: grab; }
+  #c.dragging { cursor: grabbing; }
+  #mini { flex: none; width: 96px; height: 96px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; touch-action: none; cursor: pointer; }
   #info { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap;
     background: rgba(17,17,17,.92); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
     padding: 8px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
-  #zoom { position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top));
-    display: flex; flex-direction: column; align-items: center; gap: 6px; width: 30px; height: 160px; box-sizing: border-box;
-    padding: 8px 0; background: rgba(17,17,17,.88); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
+  /* sticky header: overview on the left, zoom filling the rest; the board starts below it */
+  #bar { position: fixed; left: 0; right: 0; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+    background: #111; border-bottom: 1px solid rgba(255,255,255,.18); }
+  #zoom { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; box-sizing: border-box;
+    padding: 3px 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.25); border-radius: 999px;
     color: #cfd8e6; font: 14px/1 ui-monospace, Menlo, monospace; user-select: none; -webkit-user-select: none; }
-  /* vertical, with zoom-in at the top */
-  #zoom input { flex: 1; min-height: 0; margin: 0; width: 22px; writing-mode: vertical-lr; direction: rtl; accent-color: #8cc4ff; touch-action: none; }
+  #zoom input { flex: 1; min-width: 0; margin: 0; height: 22px; accent-color: #8cc4ff; touch-action: none; }
   #info .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.4); }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="info"></div>
-<canvas id="mini" aria-label="Board overview"></canvas>
-<div id="zoom"><span>+</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>&minus;</span></div>
+<div id="bar"><canvas id="mini" aria-label="Board overview"></canvas>
+<div id="zoom"><span>&minus;</span><input id="zoomRange" type="range" min="0" max="1000" step="1" aria-label="Zoom"><span>+</span></div></div>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -108,6 +109,9 @@
   let w = 0, h = 0, queued = false;
   let selected = null;    // {q, r} of the clicked hex
   const info = document.getElementById('info');
+  const bar = document.getElementById('bar');
+  let topOff = 0;         // height of the header; the board canvas starts below it
+  const PAD = 16;         // gap kept between the board's edge and the screen's when panned to the limit
   const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 
   // Which hex is under a screen point (axial coordinates, cube rounding).
@@ -146,18 +150,18 @@
     const bw = info.offsetWidth, bh = info.offsetHeight;
     const left = Math.min(Math.max(x - bw / 2, 6), w - bw - 6);
     const top = y - size - bh - 8 >= 6 ? y - size - bh - 8 : y + size + 8;
-    info.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    info.style.transform = `translate(${Math.round(left)}px, ${Math.round(top + topOff)}px)`;
   }
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
     const first = w === 0;
-    const nw = window.innerWidth, nh = window.innerHeight;
+    topOff = bar.offsetHeight;
+    const nw = window.innerWidth, nh = Math.max(50, window.innerHeight - topOff);
+    canvas.style.top = topOff + 'px'; canvas.style.height = nh + 'px';
     if (first) {
       BW = BH = 4 * Math.sqrt(nw * nh) / minSize; // square, sixteen times the screen's area
       ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
-      const m = 96 / Math.max(BW, BH);
-      mini.style.width = Math.round(BW * m) + 'px'; mini.style.height = Math.round(BH * m) + 'px';
     }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
     w = nw; h = nh;
@@ -179,11 +183,11 @@
     requestAnimationFrame(() => { queued = false; draw(); });
   }
 
-  // The spot at the middle of the screen always stays on the board.
+  // Panning stops when an edge of the board is PAD pixels in from the edge of the screen.
   function clampView() {
-    const hx = BW / 2 * size, hy = BH / 2 * size;
-    ox = Math.min(w / 2 + hx, Math.max(w / 2 - hx, ox));
-    oy = Math.min(h / 2 + hy, Math.max(h / 2 - hy, oy));
+    const hx = BW / 2 * size + size, hy = BH / 2 * size + size; // out to the border line
+    ox = 2 * hx + 2 * PAD <= w ? w / 2 : Math.min(PAD + hx, Math.max(w - PAD - hx, ox));
+    oy = 2 * hy + 2 * PAD <= h ? h / 2 : Math.min(PAD + hy, Math.max(h - PAD - hy, oy));
   }
 
   // Overview: the whole board, its sixteen panes, and a frame round the part on screen.
@@ -237,7 +241,7 @@
       // Zoomed far out: too many hexes to visit one by one, so flood the board and
       // draw only the circles and roads, site by site.
       ctx.fillStyle = COLORS.empty;
-      ctx.fillRect(ox - edgeX, oy - edgeY, 2 * edgeX, 2 * edgeY);
+      ctx.fillRect(ox - edgeX - size, oy - edgeY - size, 2 * (edgeX + size), 2 * (edgeY + size));
       const sx = dx * SPACING, sy = dy * SPACING;
       const jMin = Math.floor(-oy / sy) - 2, jMax = Math.ceil((h - oy) / sy) + 2;
       for (let j = jMin; j <= jMax; j++) {
@@ -273,6 +277,9 @@
       }
     }
     for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
+    // border round the board, one hex radius out so it clears the ragged edge
+    ctx.lineWidth = 2; ctx.strokeStyle = '#5b7da8';
+    ctx.strokeRect(ox - edgeX - size, oy - edgeY - size, 2 * (edgeX + size), 2 * (edgeY + size));
     if (selected) {
       const x = ox + dx * (selected.q + selected.r / 2), y = oy + dy * selected.r;
       ctx.beginPath();
@@ -313,6 +320,7 @@
     const b = mini.getBoundingClientRect();
     const u = ((e.clientX - b.left) / b.width - .5) * BW, v = ((e.clientY - b.top) / b.height - .5) * BH;
     ox = w / 2 - u * size; oy = h / 2 - v * size;
+    clampView();
     requestDraw();
   }
   mini.addEventListener('pointerdown', (e) => { mini.setPointerCapture(e.pointerId); miniGo(e); });
@@ -321,7 +329,7 @@
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    zoomAt(e.clientX, e.clientY, Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)));
+    zoomAt(e.clientX, (e.clientY - topOff), Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)));
   }, { passive: false });
 
   // Drag to pan, pinch to zoom.
@@ -336,22 +344,22 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.set(e.pointerId, { x: e.clientX, y: (e.clientY - topOff) });
     canvas.classList.add('dragging');
-    tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY } : null;
+    tap = pointers.size === 1 ? { x: e.clientX, y: (e.clientY - topOff) } : null;
     if (pointers.size === 2) { const s = pinchState(); lastDist = s.dist; lastMid = s.mid; }
   });
 
   canvas.addEventListener('pointermove', (e) => {
     const p = pointers.get(e.pointerId);
     if (!p) return;
-    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap = null;
+    if (tap && Math.hypot(e.clientX - tap.x, (e.clientY - topOff) - tap.y) > 6) tap = null;
     if (pointers.size === 1) {
-      ox += e.clientX - p.x; oy += e.clientY - p.y;
-      p.x = e.clientX; p.y = e.clientY;
+      ox += e.clientX - p.x; oy += (e.clientY - topOff) - p.y;
+      p.x = e.clientX; p.y = (e.clientY - topOff);
       requestDraw();
     } else if (pointers.size === 2) {
-      p.x = e.clientX; p.y = e.clientY;
+      p.x = e.clientX; p.y = (e.clientY - topOff);
       const s = pinchState();
       ox += s.mid.x - lastMid.x; oy += s.mid.y - lastMid.y;
       if (lastDist > 0) zoomAt(s.mid.x, s.mid.y, s.dist / lastDist);
@@ -367,7 +375,7 @@
   canvas.addEventListener('pointerup', (e) => {
     const wasTap = tap && pointers.has(e.pointerId);
     release(e);
-    if (wasTap) select(hexAt(e.clientX, e.clientY));
+    if (wasTap) select(hexAt(e.clientX, (e.clientY - topOff)));
     tap = null;
   });
   canvas.addEventListener('pointercancel', release);
@@ -377,7 +385,7 @@
   canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = 1; });
   canvas.addEventListener('gesturechange', (e) => {
     e.preventDefault();
-    if (pointers.size < 2) zoomAt(e.clientX, e.clientY, e.scale / gestureBase);
+    if (pointers.size < 2) zoomAt(e.clientX, (e.clientY - topOff), e.scale / gestureBase);
     gestureBase = e.scale;
   });
 
