@@ -94,11 +94,11 @@
 <div class="body"><div id="detailSub"></div><div id="detailRes"></div><div id="tris"></div></div></div>
 <div class="sheet" id="settings"><header><h3>Settings</h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body">
-<label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="555"><output id="boardOut"></output></label>
-<label class="opt"><span>Nodes</span><input id="nodes" type="range" min="15" max="95" step="5" value="55"><output id="nodesOut"></output></label>
-<label class="opt"><span>Factions</span><select id="factions"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+<label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="405"><output id="boardOut"></output></label>
+<label class="opt"><span>Nodes</span><input id="nodes" type="range" min="15" max="95" step="5" value="30"><output id="nodesOut"></output></label>
+<label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
-<label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="1"><output id="enclaveOut">1%</output></label>
+<label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
 <div id="appBtns"><button id="installBtn">Install app</button><button id="refreshBtn">Hard refresh</button></div>
 <div id="appMsg"></div>
 </div></div>
@@ -116,13 +116,13 @@
   // The board is finite, square and the same size on every device, so phone and desktop play the same board.
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
   // which holds about 1,000 circles.
-  let BW = 555, BH = 555;  // the Board slider changes these
-  let DENSITY = 55;        // percent of lattice sites that hold a node; the Nodes slider changes it
+  let BW = 405, BH = 405;  // the Board slider changes these
+  let DENSITY = 30;        // percent of lattice sites that hold a node; the Nodes slider changes it
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
-  let NF = 4;             // how many factions, 2 to 6
-  let ENCLAVE = 1;        // percent of circles flipped to a random faction
+  let NF = 3;             // how many factions, 2 to 6
+  let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
   const COLORS = { empty: '#20252d', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
   // Six resources, one per circle, shown on its center hex. Placeholder colors, picked to stay clear
