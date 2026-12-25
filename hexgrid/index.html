@@ -111,6 +111,7 @@
 <label class="opt"><span>Settlements</span><input id="nodes" type="range" min="0" max="95" step="5" value="30"><output id="nodesOut"></output></label>
 <label class="opt"><span>Water</span><input id="water" type="range" min="0" max="70" step="5" value="35"><output id="waterOut">35%</output></label>
 <label class="opt"><span>Islands</span><input id="islands" type="range" min="0" max="100" step="5" value="30"><output id="islandsOut">30%</output></label>
+<label class="opt"><span>Resources</span><input id="resources" type="range" min="0" max="100" step="5" value="60"><output id="resourcesOut">60%</output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
@@ -139,6 +140,7 @@
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
   let WATER = 35;         // percent of the board that is water
   let ISLANDS = 30;       // 0 is one land mass, 100 is a dozen islands
+  let RES = 60;           // percent of land nodes that have a resource: scarcity to abundance
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
@@ -386,7 +388,7 @@
   let labelOrder = [];             // settlements, biggest first, for drawing names
   const cap1 = (t) => t[0].toUpperCase() + t.slice(1);
   // a village has no name of its own and goes by what it produces
-  const nameOf = (s) => s.tier ? renamed.get(okey(s.i, s.j)) || s.name : cap1(RESOURCES[resourceOf(s.i, s.j)]);
+  const nameOf = (s) => s.tier ? renamed.get(okey(s.i, s.j)) || s.name : (resourceOf(s.i, s.j) < 0 ? 'Village' : cap1(RESOURCES[resourceOf(s.i, s.j)]));
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
   // Settlement sizes. Every circle is a village (center plus one ring); a faction's circles are
@@ -459,7 +461,11 @@
     }
   }
   const ownerOf = (i, j) => owners.get(okey(i, j)) || 0;
-  const resourceOf = (i, j) => hashRaw(i, j, 70) % RESOURCES.length; // fixed for the map, whoever owns the circle
+  // A node's resource, or -1 for none. Fixed for the map, whoever holds the node; raising the Resources setting
+  // only ever adds resources, it never moves them.
+  const resourceOf = (i, j) => hash(i, j, 71) < RES ? hashRaw(i, j, 70) % RESOURCES.length : -1;
+  const resName = (k) => k < 0 ? 'nothing' : RESOURCES[k];
+  const resSw = (k) => `<span class="sw" style="background:${k < 0 ? 'transparent' : COLORS['r' + k]}"></span>`;
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
   // and every faction circle has at least one road.
@@ -548,11 +554,11 @@
     // capitals reach four hexes out, halfway to the next site, so they are checked by name first
     for (const c of capitalList) {
       const cd = dist(q, r, c.i * SPACING, c.j * SPACING);
-      if (cd <= 4) return { tier: 3, type: cd === 0 ? 'r' + resourceOf(c.i, c.j) : 'c' + c.owner, circle: true, owner: c.owner, resource: resourceOf(c.i, c.j), site: [c.i, c.j], center: cd === 0 };
+      if (cd <= 4) return { tier: 3, type: cd === 0 && resourceOf(c.i, c.j) >= 0 ? 'r' + resourceOf(c.i, c.j) : 'c' + c.owner, circle: true, owner: c.owner, resource: resourceOf(c.i, c.j), site: [c.i, c.j], center: cd === 0 };
     }
     const i = Math.round(q / SPACING), j = Math.round(r / SPACING);
     const d = dist(q, r, i * SPACING, j * SPACING);
-    if (d <= 3 && hasCircle(i, j) && d <= 1 + tierOf(i, j)) return { tier: tierOf(i, j), type: d === 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
+    if (d <= 3 && hasCircle(i, j) && d <= 1 + tierOf(i, j)) return { tier: tierOf(i, j), type: d === 0 && resourceOf(i, j) >= 0 ? 'r' + resourceOf(i, j) : 'c' + ownerOf(i, j), circle: true, owner: ownerOf(i, j), resource: resourceOf(i, j), site: [i, j], center: d === 0 };
     const mq = mod(q, SPACING), mr = mod(r, SPACING);
     if (mq === 0 && mr === 0) { const t = usedThrough.get(okey(i, j)); return t === undefined ? null : roadCell(segment(t, i, j), q, r); }
     if (mr === 0) return roadCell(segment(0, Math.floor(q / SPACING), r / SPACING), q, r);
@@ -597,7 +603,7 @@
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
       info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
-        + (cell && cell.circle ? `<div>${sw(COLORS['r' + cell.resource])}resource: ${RESOURCES[cell.resource]}</div>` : '');
+        + (type === 'empty' ? `<div>${resSw(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}resource: ${resName(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}</div>` : '');
       info.style.display = cell && cell.circle ? 'none' : 'block';
       if (cell && cell.circle) showDetail(cell); else closeSheet(detail);
     } else {
@@ -642,7 +648,7 @@
     if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = nameOf(s);
     title.appendChild(nm);
     document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
-    document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
+    document.getElementById('detailRes').innerHTML = `${resSw(cell.resource)}produces: ${resName(cell.resource)}`;
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
     for (const n of biasLevels(cell.tier)) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
@@ -748,7 +754,7 @@
       row.appendChild(tierIcon(s.tier, color));
       const nm = document.createElement('div'); nm.className = 'nm';
       const a = document.createElement('div'); a.textContent = nameOf(s);
-      const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; <span class="sw" style="background:${COLORS['r' + resourceOf(s.i, s.j)]}"></span>${RESOURCES[resourceOf(s.i, s.j)]}`;
+      const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; ${resSw(resourceOf(s.i, s.j))}${resName(resourceOf(s.i, s.j))}`;
       nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
       const minis = document.createElement('div'); minis.className = 'minis';
       const set = biasOf(s);
@@ -767,14 +773,14 @@
       rows.appendChild(row);
     }
     // villages: one line per resource, with how many
-    const byRes = RESOURCES.map(() => 0);
-    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j)]++;
+    const byRes = RESOURCES.map(() => 0).concat(0); // the last slot counts villages with no resource
+    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j) < 0 ? RESOURCES.length : resourceOf(s.i, s.j)]++;
     byRes.forEach((n, k) => {
       if (!n) return;
       const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
       row.appendChild(tierIcon(0, color));
       const nm = document.createElement('div'); nm.className = 'nm';
-      nm.innerHTML = `<div><span class="sw" style="background:${COLORS['r' + k]}"></span>${cap1(RESOURCES[k])}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
+      nm.innerHTML = `<div>${resSw(k < RESOURCES.length ? k : -1)}${k < RESOURCES.length ? cap1(RESOURCES[k]) : 'No resource'}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
       row.appendChild(nm);
       const c = document.createElement('div'); c.textContent = n; c.style.cssText = 'flex:none;font-size:16px;font-weight:600;padding-right:6px';
       row.appendChild(c);
@@ -941,7 +947,7 @@
           const q = i * SPACING, r = j * SPACING;
           if (hasCircle(i, j)) {
             const pc = paths['c' + ownerOf(i, j)];
-            addHex(paths['r' + resourceOf(i, j)], q, r);
+            addHex(resourceOf(i, j) >= 0 ? paths['r' + resourceOf(i, j)] : pc, q, r);
             addHex(pc, q + 1, r); addHex(pc, q - 1, r);
             addHex(pc, q, r + 1); addHex(pc, q, r - 1);
             addHex(pc, q + 1, r - 1); addHex(pc, q - 1, r + 1);
@@ -950,7 +956,7 @@
             const through = usedThrough.get(okey(i, j)); // a road running through covers three of the seven hexes
             for (const [dq, dr] of [[0, 0], ...OUTER[1]]) {
               if (through !== undefined && (dq === 0 && dr === 0 || (dq * AXES[through][1] === dr * AXES[through][0]))) continue;
-              addHex(paths.empty, q + dq, r + dr);
+              addHex(dq === 0 && dr === 0 && resourceOf(i, j) >= 0 ? paths['r' + resourceOf(i, j)] : paths.empty, q + dq, r + dr);
             }
           } else if (waterSet.has(okey(i, j))) {
             for (const [dq, dr] of [[0, 0], ...OUTER[1]]) if (isWater(q + dq, r + dr)) addHex(paths.wnode, q + dq, r + dr);
@@ -973,7 +979,7 @@
         if (Math.abs(x - ox) > edgeX) continue; // past the side of the board
         const cell = cellAt(q, r);
         const wet = isWater(q, r);
-        for (const p of [paths[cell ? cell.type : wet ? 'water' : 'land'], !cell && !wet && emptyAt(q, r) ? paths.empty : !cell && wet && waterNodeAt(q, r) ? paths.wnode : null]) {
+        for (const p of [paths[cell ? cell.type : wet ? 'water' : 'land'], !cell && !wet && emptyAt(q, r) ? (q % SPACING === 0 && r % SPACING === 0 && resourceOf(q / SPACING, r / SPACING) >= 0 ? paths['r' + resourceOf(q / SPACING, r / SPACING)] : paths.empty) : !cell && wet && waterNodeAt(q, r) ? paths.wnode : null]) {
           if (!p) continue;
           p.moveTo(x + cx[0], y + cy[0]);
           for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
@@ -1072,7 +1078,7 @@
   });
 
   // Board settings: change either and the factions and roads are dealt again on the same circles.
-  const waterRange = document.getElementById('water'), islandsRange = document.getElementById('islands');
+  const waterRange = document.getElementById('water'), islandsRange = document.getElementById('islands'), resRange = document.getElementById('resources');
   const factionsSel = document.getElementById('factions'), neutralRange = document.getElementById('neutral'), enclaveRange = document.getElementById('enclave');
   const boardRange = document.getElementById('board'), nodesRange = document.getElementById('nodes');
   function showCounts() {
@@ -1089,6 +1095,7 @@
       size = minSize; ox = w / 2; oy = h / 2;
       syncSlider();
     }
+    RES = +resRange.value; document.getElementById('resourcesOut').textContent = RES + '%';
     ISLANDS = +islandsRange.value; document.getElementById('islandsOut').textContent = ISLANDS + '%';
     WATER = +waterRange.value; document.getElementById('waterOut').textContent = WATER + '%';
     NF = +factionsSel.value; NEUTRAL = +neutralRange.value; ENCLAVE = +enclaveRange.value;
@@ -1101,7 +1108,7 @@
   }
   // New board: a fresh deal, with every slider nudged at random by up to a tenth of its range and any number of factions.
   document.getElementById('regen').addEventListener('click', () => {
-    for (const r of [boardRange, nodesRange, waterRange, islandsRange, neutralRange, enclaveRange]) {
+    for (const r of [boardRange, nodesRange, waterRange, islandsRange, resRange, neutralRange, enclaveRange]) {
       const lo = +r.min, hi = +r.max, step = +r.step;
       const v = +r.value + (Math.random() * 2 - 1) * (hi - lo) * .1;
       r.value = Math.min(hi, Math.max(lo, lo + Math.round((v - lo) / step) * step));
@@ -1155,6 +1162,7 @@
   enclaveRange.addEventListener('input', applySettings);
   waterRange.addEventListener('input', applySettings);
   islandsRange.addEventListener('input', applySettings);
+  resRange.addEventListener('input', applySettings);
   boardRange.addEventListener('input', applySettings);
   nodesRange.addEventListener('input', applySettings);
   showCounts();
