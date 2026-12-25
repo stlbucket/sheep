@@ -758,8 +758,22 @@
     const tally = [0, 0, 0, 0]; mine.forEach(s => tally[s.tier]++);
     document.getElementById('listCount').textContent = `${mine.length} settlements: ` + [3, 2, 1, 0].filter(t => tally[t]).map(t => `${tally[t]} ${TIER_NAMES[t]}`).join(', ');
     const color = COLORS['c' + listFaction];
+    // villages first: one line per resource, with how many
+    const byRes = RESOURCES.map(() => 0).concat(0); // the last slot counts villages with no resource
+    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j) < 0 ? RESOURCES.length : resourceOf(s.i, s.j)]++;
+    byRes.forEach((n, k) => {
+      if (!n) return;
+      const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
+      row.appendChild(tierIcon(0, color));
+      const nm = document.createElement('div'); nm.className = 'nm';
+      nm.innerHTML = `<div>${resSw(k < RESOURCES.length ? k : -1)}${k < RESOURCES.length ? cap1(RESOURCES[k]) : 'No resource'}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
+      row.appendChild(nm);
+      const c = document.createElement('div'); c.textContent = n; c.style.cssText = 'flex:none;font-size:16px;font-weight:600;padding-right:6px';
+      row.appendChild(c);
+      rows.appendChild(row);
+    });
     for (const s of mine) {
-      if (!s.tier) continue; // villages are counted by resource below
+      if (!s.tier) continue; // villages are counted by resource above
       const row = document.createElement('div'); row.className = 'row';
       row.appendChild(tierIcon(s.tier, color));
       const nm = document.createElement('div'); nm.className = 'nm';
@@ -782,20 +796,6 @@
       });
       rows.appendChild(row);
     }
-    // villages: one line per resource, with how many
-    const byRes = RESOURCES.map(() => 0).concat(0); // the last slot counts villages with no resource
-    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j) < 0 ? RESOURCES.length : resourceOf(s.i, s.j)]++;
-    byRes.forEach((n, k) => {
-      if (!n) return;
-      const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
-      row.appendChild(tierIcon(0, color));
-      const nm = document.createElement('div'); nm.className = 'nm';
-      nm.innerHTML = `<div>${resSw(k < RESOURCES.length ? k : -1)}${k < RESOURCES.length ? cap1(RESOURCES[k]) : 'No resource'}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
-      row.appendChild(nm);
-      const c = document.createElement('div'); c.textContent = n; c.style.cssText = 'flex:none;font-size:16px;font-weight:600;padding-right:6px';
-      row.appendChild(c);
-      rows.appendChild(row);
-    });
     openSheet(list);
   }
   document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
