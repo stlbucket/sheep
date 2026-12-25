@@ -1379,6 +1379,15 @@
         <tr><td><b>City</b></td><td>1 resource and 1 commodity (2 resources if it has no commodity), and 1 person: a worker, soldier or merchant</td></tr>
         <tr><td><b>Metro</b></td><td>2 resources, 1 commodity if there is one, and more people</td></tr>
       </table>
+      <h4>Production bias: which people a settlement turns out</h4>
+      <p>A settlement above a village turns out <b>people</b> as well as goods each time its number is rolled. Which kind is down to its <b>production bias</b>: three percentages that add up to 100, one for each of three kinds of people. Each roll that pays picks one person by those odds, so a city at worker 60, soldier 30, merchant 10 mostly turns out workers.</p>
+      <table>
+        <tr><td><b>Village</b></td><td>No bias, and no people.</td></tr>
+        ${[1, 2, 3].map(t => `<tr><td><b>${['', 'City', 'Metro', 'Capital'][t]}</b></td><td>${biasLevels(t).map(n => `<span class="sw" style="border-radius:50%;background:${BIAS_COLORS[n]}"></span> ${BIAS[n].join(', ')}`).join('<br>')}<br><span class="dim">${biasLevels(t).length === 1 ? '1 person a roll' : biasLevels(t).length + ' people a roll, one from each row'}</span></td></tr>`).join('')}
+      </table>
+      <p class="dim">${byLevel ? 'Production is set to By level: a settlement uses only the bias of its own level, so growing a city into a metro swaps workers, soldiers and merchants for entertainers, clergy and doctors. Set Production to Cumulative in Settings and it keeps the lower levels too.' : 'Production is set to Cumulative: a settlement keeps the bias of every level it has passed through, so a metro turns out two people a roll and a capital three. Set Production to By level in Settings and it uses only its own level.'}</p>
+      <p><b>Each settlement is different.</b> Its bias is dealt at random with the board and stays with it for the whole game, Replay included, so two cities side by side can lean opposite ways. A village shows none until it grows.</p>
+      <p><b>Where to see it:</b> tap a settlement and open its details for the bias triangle, where the dot sits nearest the kind it favors, with the percentages listed beside it. The list button shows a small triangle for each of your cities and bigger.</p>
       <h4>Stuck, or just want to watch?</h4>
       <p><b>Watch</b> lets the built-in player take every turn; <b>Step</b> makes just the next move, which is a quick way to see what a sensible turn looks like. Tap any settlement or node for its details. <b>New game</b> starts over on the same board.</p>`;
     openSheet(help);
