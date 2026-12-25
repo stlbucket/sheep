@@ -372,7 +372,9 @@
   }
   let focus = null;                // the settlement picked from the list, ringed on the map
   let labelOrder = [];             // settlements, biggest first, for drawing names
-  const nameOf = (s) => s.tier ? renamed.get(okey(s.i, s.j)) || s.name : '';
+  const cap1 = (t) => t[0].toUpperCase() + t.slice(1);
+  // a village has no name of its own and goes by what it produces
+  const nameOf = (s) => s.tier ? renamed.get(okey(s.i, s.j)) || s.name : cap1(RESOURCES[resourceOf(s.i, s.j)]);
   const okey = (i, j) => (i + 512) * 1024 + (j + 512);
   const caps = [];                // each faction's seat of power: {x, y, w}
   // Settlement sizes. Every circle is a village (center plus one ring); a faction's circles are
@@ -625,7 +627,7 @@
     title.textContent = '';
     title.appendChild(tierIcon(cell.tier, COLORS['c' + cell.owner]));
     const nm = document.createElement('span');
-    if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = 'Village';
+    if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = nameOf(s);
     title.appendChild(nm);
     document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
     document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
@@ -729,10 +731,11 @@
     document.getElementById('listCount').textContent = `${mine.length} settlements: ` + [3, 2, 1, 0].filter(t => tally[t]).map(t => `${tally[t]} ${TIER_NAMES[t]}`).join(', ');
     const color = COLORS['c' + listFaction];
     for (const s of mine) {
+      if (!s.tier) continue; // villages are counted by resource below
       const row = document.createElement('div'); row.className = 'row';
       row.appendChild(tierIcon(s.tier, color));
       const nm = document.createElement('div'); nm.className = 'nm';
-      const a = document.createElement('div'); a.textContent = nameOf(s) || 'Village';
+      const a = document.createElement('div'); a.textContent = nameOf(s);
       const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; <span class="sw" style="background:${COLORS['r' + resourceOf(s.i, s.j)]}"></span>${RESOURCES[resourceOf(s.i, s.j)]}`;
       nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
       const minis = document.createElement('div'); minis.className = 'minis';
@@ -751,6 +754,20 @@
       });
       rows.appendChild(row);
     }
+    // villages: one line per resource, with how many
+    const byRes = RESOURCES.map(() => 0);
+    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j)]++;
+    byRes.forEach((n, k) => {
+      if (!n) return;
+      const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
+      row.appendChild(tierIcon(0, color));
+      const nm = document.createElement('div'); nm.className = 'nm';
+      nm.innerHTML = `<div><span class="sw" style="background:${COLORS['r' + k]}"></span>${cap1(RESOURCES[k])}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
+      row.appendChild(nm);
+      const c = document.createElement('div'); c.textContent = n; c.style.cssText = 'flex:none;font-size:16px;font-weight:600;padding-right:6px';
+      row.appendChild(c);
+      rows.appendChild(row);
+    });
     openSheet(list);
   }
   document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
