@@ -481,6 +481,15 @@
   let rolled = 0; // the current roll's total, 0 before the first roll
   const resName = (k) => k < 0 ? 'nothing' : RESOURCES[k];
   const resSw = (k) => `<span class="sw" style="background:${k < 0 ? 'transparent' : COLORS['r' + k]}"></span>`;
+  // Commodities: four of the resources are also worked into a commodity by the bigger settlements. A commodity is
+  // shown as a round swatch in its resource's color.
+  const COMMODITY = { 5: 'paper', 1: 'coin', 3: 'cloth', 4: 'fuel' }; // wood, minerals, livestock, oil
+  const comSw = (k) => `<span class="sw" style="border-radius:50%;background:${COLORS['r' + k]}"></span>`;
+  // What a settlement earns when its number is rolled, as [resources, commodities]. A village: one resource.
+  // A city: two things, one resource and one commodity if its resource has a commodity, else two resources.
+  // A metro: always two resources, plus one commodity if there is one. A capital: two of each.
+  const yieldOf = (tier, k) => { const c = k in COMMODITY; return tier === 0 ? [1, 0] : tier === 1 ? (c ? [1, 1] : [2, 0]) : tier === 2 ? [2, c ? 1 : 0] : [2, c ? 2 : 0]; };
+  const yieldText = (tier, k) => { const [r, c] = yieldOf(tier, k); return `${resSw(k)}${r} ${RESOURCES[k]}` + (c ? ` + ${comSw(k)}${c} ${COMMODITY[k]}` : ''); };
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
   // and every faction circle has at least one road.
@@ -663,7 +672,7 @@
     if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = nameOf(s);
     title.appendChild(nm);
     document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
-    document.getElementById('detailRes').innerHTML = `${resSw(cell.resource)}produces: ${resName(cell.resource)}` + (cell.resource < 0 ? '' : ` on a roll of ${numberOf(cell.site[0], cell.site[1])}`);
+    document.getElementById('detailRes').innerHTML = cell.resource < 0 ? `${resSw(-1)}produces: nothing` : `produces: ${yieldText(cell.tier, cell.resource)} on a roll of ${numberOf(cell.site[0], cell.site[1])}`;
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
     for (const n of biasLevels(cell.tier)) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
@@ -767,11 +776,11 @@
     // bring in on an average roll. A node pays out when three dice add up to its number, so each settlement is
     // worth the chance of that total. Neutral settlements earn nothing.
     const WAYS = [1, 3, 6, 10, 15, 21, 25, 27, 27, 25, 21, 15, 10, 6, 3, 1]; // ways to roll 3..18 with three dice, out of 216
-    const byRes = RESOURCES.map(() => ({ n: 0, villages: 0, ev: 0 })).concat({ n: 0, villages: 0, ev: 0 }); // the last slot: no resource
+    const byRes = RESOURCES.map(() => ({ n: 0, villages: 0, ev: 0, cn: 0, cev: 0 })).concat({ n: 0, villages: 0, ev: 0, cn: 0, cev: 0 }); // the last slot: no resource; cn and cev count commodities
     for (const s of mine) {
       const k = resourceOf(s.i, s.j), slot = byRes[k < 0 ? RESOURCES.length : k];
       slot.n++; if (!s.tier) slot.villages++;
-      if (k >= 0) slot.ev += WAYS[numberOf(s.i, s.j) - 3] / 216;
+      if (k >= 0) { const p = WAYS[numberOf(s.i, s.j) - 3] / 216, [r, c] = yieldOf(s.tier, k); slot.ev += p * r; if (c) { slot.cn++; slot.cev += p * c; } }
     }
     const head = (text, right) => { const h = document.createElement('div'); h.className = 'sec'; h.innerHTML = `<span>${text}</span><span>${right || ''}</span>`; rows.appendChild(h); };
     head('Resources', listFaction ? 'settlements &middot; per roll' : 'settlements');
@@ -793,6 +802,19 @@
       const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
       row.innerHTML = `<div class="nm" style="padding-left:32px"><div>All resources</div></div><div class="tot"><b></b><span>${all.toFixed(2)}</span></div>`;
       rows.appendChild(row);
+      // commodities: made by cities and up that sit on wood, minerals, livestock or oil
+      if (byRes.some(slot => slot.cn)) head('Commodities', 'settlements &middot; per roll');
+      byRes.forEach((slot, k) => {
+        if (!slot.cn) return;
+        const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
+        row.innerHTML = `<div class="nm" style="padding-left:32px"><div>${comSw(k)}${cap1(COMMODITY[k])}</div><div class="dim">from ${RESOURCES[k]}</div></div><div class="tot"><b>${slot.cn}</b><span>${slot.cev.toFixed(2)}</span></div>`;
+        rows.appendChild(row);
+      });
+      if (byRes.some(slot => slot.cn)) {
+        const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
+        row.innerHTML = `<div class="nm" style="padding-left:32px"><div>All commodities</div></div><div class="tot"><b></b><span>${byRes.reduce((t, slot) => t + slot.cev, 0).toFixed(2)}</span></div>`;
+        rows.appendChild(row);
+      }
     }
     if (mine.some(s => s.tier)) head('Capital, metros and cities', 'production bias');
     for (const s of mine) {
@@ -801,7 +823,7 @@
       row.appendChild(tierIcon(s.tier, color));
       const nm = document.createElement('div'); nm.className = 'nm';
       const a = document.createElement('div'); a.textContent = nameOf(s);
-      const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; ${resSw(resourceOf(s.i, s.j))}${resName(resourceOf(s.i, s.j))}`;
+      const b = document.createElement('div'); b.className = 'dim'; b.innerHTML = `${TIER_NAMES[s.tier]} &middot; ` + (resourceOf(s.i, s.j) < 0 ? `${resSw(-1)}nothing` : yieldText(s.tier, resourceOf(s.i, s.j)));
       nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
       const minis = document.createElement('div'); minis.className = 'minis';
       const set = biasOf(s);
@@ -1205,16 +1227,19 @@
       if (settled) { clearInterval(rolling); produce(dice[0] + dice[1] + dice[2]); }
     }, 70);
   }
-  // What the roll produced: every settlement on a resource node whose number matches earns its faction one of that resource.
+  // What the roll produced: every settlement on a resource node whose number matches earns its faction what yieldOf says:
+  // one resource for a village, more (and commodities) for cities, metros and capitals.
   // The result shows in a small popup that fades out over 4 seconds.
   const earnBox = document.getElementById('earn');
   function produce(total) {
     rolled = total;
     const got = []; for (let f = 0; f <= NF; f++) got.push(RESOURCES.map(() => 0));
-    for (const s of siteList) { const k = resourceOf(s.i, s.j); if (s.owner && k >= 0 && numberOf(s.i, s.j) === total) got[s.owner][k]++; }
+    const made = got.map(() => RESOURCES.map(() => 0)); // commodities, by the resource they come from
+    for (const s of siteList) { const k = resourceOf(s.i, s.j); if (s.owner && k >= 0 && numberOf(s.i, s.j) === total) { const [r, c] = yieldOf(s.tier, k); got[s.owner][k] += r; made[s.owner][k] += c; } }
     let html = `<h4>Rolled ${total}</h4>`;
     for (let f = 1; f <= NF; f++) {
-      const items = got[f].map((n, k) => n ? `<span class="got">${resSw(k)}${n} ${RESOURCES[k]}</span>` : '').join('');
+      const items = got[f].map((n, k) => n ? `<span class="got">${resSw(k)}${n} ${RESOURCES[k]}</span>` : '').join('')
+        + made[f].map((n, k) => n ? `<span class="got">${comSw(k)}${n} ${COMMODITY[k]}</span>` : '').join('');
       html += `<div class="fr"><b style="color:${COLORS['c' + f]}">${FACTIONS[f]}</b><div>${items || '<span class="dim">nothing</span>'}</div></div>`;
     }
     earnBox.innerHTML = html;
