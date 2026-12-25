@@ -126,7 +126,7 @@
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
   let WATER = 35;         // percent of the board that is water
-  let ISLANDS = 30;       // 0 is one big land mass, 100 is many small islands
+  let ISLANDS = 30;       // 0 is one land mass, 100 is a dozen islands
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
@@ -187,14 +187,30 @@
   function buildTerrain() {
     TR = Math.floor(BH / 3) + 1; TC = Math.ceil(BW / (2 * SQRT3)) + 2; TW = 2 * TC + 1; TH = 2 * TR + 1;
     const hgt = new Float32Array(TW * TH), t = ISLANDS / 100;
+    // how many land masses: 1 at 0%, 3 at 35%, 12 at 100%. Each center is the best spread of a dozen random tries.
+    const NM = Math.round(1 + 4 * t + 7 * t * t), masses = [];
+    for (let n = 0; n < NM; n++) {
+      let best = null, bd = -1;
+      for (let c = 0; c < 12; c++) {
+        const x = (unit(n, c, 210) - .5) * BW * .9, y = (unit(n, c, 211) - .5) * BW * .9;
+        let d = masses.length ? Infinity : unit(n, c, 212);
+        for (const m of masses) d = Math.min(d, Math.hypot(x - m[0], y - m[1]));
+        if (d > bd) { bd = d; best = [x, y]; }
+      }
+      masses.push(best);
+    }
     water = new Uint8Array(TW * TH);
     for (let r = -TR; r <= TR; r++) for (let c = -TC; c <= TC; c++) {
       const q = c - (r - (r & 1)) / 2, x = SQRT3 * (q + r / 2), y = 1.5 * r;
-      // Low settings lean on the broad swells and a rise toward the middle of the board, which gathers the land
-      // into one mass; high settings lean on the short swells, which break it into islands.
-      const mid = 1 - (x * x + y * y) / (BW * BW / 4);
-      hgt[(r + TR) * TW + c + TC] = (1 - t) * vnoise(x / 120, y / 120, 200) + (.3 + .9 * t) * vnoise(x / 45, y / 45, 201)
-        + (.15 + .5 * t) * vnoise(x / 20, y / 20, 202) + (1 - t) * (1 - t) * .7 * mid;
+      // Land masses are laid out on purpose: a few centers are scattered over the board and a trench is cut
+      // along the lines halfway between neighboring centers, bent by noise so the channels wander. The trenches
+      // flood first, so each center ends up as its own land mass whatever the water level.
+      const wx = x + (vnoise(x / (BW * .18), y / (BW * .18), 203) - .5) * BW * .25, wy = y + (vnoise(x / (BW * .18), y / (BW * .18), 204) - .5) * BW * .25;
+      let d1 = Infinity, d2 = Infinity;
+      for (const m of masses) { const d = Math.hypot(wx - m[0], wy - m[1]); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+      const gap = NM > 1 ? (d2 - d1) / (BW * .1 / Math.sqrt(NM)) : 9;
+      hgt[(r + TR) * TW + c + TC] = .6 * vnoise(x / (BW * .3), y / (BW * .3), 200) + .35 * vnoise(x / 45, y / 45, 201) + .15 * vnoise(x / 18, y / 18, 202)
+        - 1.5 * Math.exp(-gap * gap) + (NM === 1 ? .8 * (1 - (x * x + y * y) / (BW * BW / 4)) : 0);
     }
     const cut = hgt.slice().sort()[Math.floor(hgt.length * WATER / 100)];
     if (WATER > 0) for (let k = 0; k < hgt.length; k++) if (hgt[k] < cut) water[k] = 1;
