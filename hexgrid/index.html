@@ -57,6 +57,12 @@
   #btns { display: flex; gap: 8px; padding-top: 6px; }
   #dice { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
   #dice svg { flex: none; width: 38px; height: 38px; }
+  #dice svg.rolling { animation: tumble .32s linear infinite; }
+  #dice svg.land { animation: land .28s ease-out; }
+  @keyframes tumble { 0% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-7px) rotate(90deg) scale(.9); } 50% { transform: translateY(0) rotate(180deg); }
+    75% { transform: translateY(-5px) rotate(270deg) scale(.9); } 100% { transform: translateY(0) rotate(360deg); } }
+  @keyframes land { 0% { transform: scale(1.3); } 60% { transform: scale(.92); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #dice svg.rolling, #dice svg.land { animation: none; } }
   #roll { flex: none; height: 38px; padding: 0 14px; margin-left: 4px; font: 600 14px ui-monospace, Menlo, monospace; background: rgba(140,196,255,.16); color: #dbe9fb;
     border: 1px solid rgba(140,196,255,.55); border-radius: 9px; cursor: pointer; touch-action: manipulation; }
   #diceSum { font-size: 14px; min-width: 2ch; }
@@ -1125,15 +1131,23 @@
   const d6 = () => 1 + Math.floor(Math.random() * 6);
   function rollDice() {
     clearInterval(rolling);
+    const els = [0, 1, 2].map(n => document.getElementById('die' + n)), show = [0, 0, 0];
+    for (let n = 0; n < 3; n++) { dice[n] = d6(); els[n].classList.remove('land'); els[n].classList.add('rolling'); }
     let ticks = 0;
+    // faces flicker while the dice spin; they come to rest one after another, left to right
     rolling = setInterval(() => {
-      if (++ticks < 7) return showDice([d6(), d6(), d6()], false);
-      clearInterval(rolling);
-      for (let n = 0; n < 3; n++) dice[n] = d6();
-      showDice(dice, true);
-    }, 60);
+      ticks++;
+      for (let n = 0; n < 3; n++) {
+        const stop = 9 + n * 3;
+        if (ticks < stop) show[n] = d6();
+        else if (ticks === stop) { show[n] = dice[n]; els[n].classList.remove('rolling'); els[n].classList.add('land'); }
+      }
+      const settled = ticks >= 15;
+      showDice(show, settled);
+      if (settled) clearInterval(rolling);
+    }, 70);
   }
-  function clearDice() { clearInterval(rolling); dice.fill(0); showDice(dice, true); }
+  function clearDice() { clearInterval(rolling); for (let n = 0; n < 3; n++) document.getElementById('die' + n).classList.remove('rolling', 'land'); dice.fill(0); showDice(dice, true); }
   document.getElementById('roll').addEventListener('click', rollDice);
   clearDice();
   factionsSel.addEventListener('change', applySettings);
