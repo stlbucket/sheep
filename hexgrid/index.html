@@ -94,6 +94,11 @@
   .row .nm .dim { font-size: 11px; }
   .row .minis { flex: none; display: grid; grid-template-columns: repeat(4, 26px); gap: 3px; }
   .row .minis svg { width: 26px; height: 24px; }
+  .row .tot { flex: none; display: flex; align-items: baseline; gap: 4px; padding-right: 4px; }
+  .row .tot b { font-size: 16px; width: 3ch; text-align: right; }
+  .row .tot span { width: 5ch; text-align: right; color: #a9b4c4; }
+  .sec { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding: 4px 4px 5px 0; border-bottom: 1px solid rgba(255,255,255,.3); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #cfd8e6; }
+  .sec span + span { font-size: 10px; letter-spacing: .04em; color: #8b95a5; }
 </style>
 </head>
 <body>
@@ -758,20 +763,38 @@
     const tally = [0, 0, 0, 0]; mine.forEach(s => tally[s.tier]++);
     document.getElementById('listCount').textContent = `${mine.length} settlements: ` + [3, 2, 1, 0].filter(t => tally[t]).map(t => `${tally[t]} ${TIER_NAMES[t]}`).join(', ');
     const color = COLORS['c' + listFaction];
-    // villages first: one line per resource, with how many
-    const byRes = RESOURCES.map(() => 0).concat(0); // the last slot counts villages with no resource
-    for (const s of mine) if (!s.tier) byRes[resourceOf(s.i, s.j) < 0 ? RESOURCES.length : resourceOf(s.i, s.j)]++;
-    byRes.forEach((n, k) => {
-      if (!n) return;
+    // Resources first: one line per resource with how many of the faction's settlements produce it and what they
+    // bring in on an average roll. A node pays out when three dice add up to its number, so each settlement is
+    // worth the chance of that total. Neutral settlements earn nothing.
+    const WAYS = [1, 3, 6, 10, 15, 21, 25, 27, 27, 25, 21, 15, 10, 6, 3, 1]; // ways to roll 3..18 with three dice, out of 216
+    const byRes = RESOURCES.map(() => ({ n: 0, villages: 0, ev: 0 })).concat({ n: 0, villages: 0, ev: 0 }); // the last slot: no resource
+    for (const s of mine) {
+      const k = resourceOf(s.i, s.j), slot = byRes[k < 0 ? RESOURCES.length : k];
+      slot.n++; if (!s.tier) slot.villages++;
+      if (k >= 0) slot.ev += WAYS[numberOf(s.i, s.j) - 3] / 216;
+    }
+    const head = (text, right) => { const h = document.createElement('div'); h.className = 'sec'; h.innerHTML = `<span>${text}</span><span>${right || ''}</span>`; rows.appendChild(h); };
+    head('Resources', listFaction ? 'settlements &middot; per roll' : 'settlements');
+    byRes.forEach((slot, k) => {
+      if (!slot.n) return;
+      const has = k < RESOURCES.length, larger = slot.n - slot.villages;
       const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
       row.appendChild(tierIcon(0, color));
       const nm = document.createElement('div'); nm.className = 'nm';
-      nm.innerHTML = `<div>${resSw(k < RESOURCES.length ? k : -1)}${k < RESOURCES.length ? cap1(RESOURCES[k]) : 'No resource'}</div><div class="dim">${n === 1 ? 'village' : 'villages'}</div>`;
+      nm.innerHTML = `<div>${resSw(has ? k : -1)}${has ? cap1(RESOURCES[k]) : 'No resource'}</div><div class="dim">${slot.villages} ${slot.villages === 1 ? 'village' : 'villages'}${larger ? ', ' + larger + ' larger' : ''}</div>`;
       row.appendChild(nm);
-      const c = document.createElement('div'); c.textContent = n; c.style.cssText = 'flex:none;font-size:16px;font-weight:600;padding-right:6px';
+      const c = document.createElement('div'); c.className = 'tot';
+      c.innerHTML = `<b>${slot.n}</b>` + (listFaction ? `<span>${has ? slot.ev.toFixed(2) : '&ndash;'}</span>` : '');
       row.appendChild(c);
       rows.appendChild(row);
     });
+    if (listFaction) {
+      const all = byRes.reduce((t, slot) => t + slot.ev, 0);
+      const row = document.createElement('div'); row.className = 'row'; row.style.cursor = 'default';
+      row.innerHTML = `<div class="nm" style="padding-left:32px"><div>All resources</div></div><div class="tot"><b></b><span>${all.toFixed(2)}</span></div>`;
+      rows.appendChild(row);
+    }
+    if (mine.some(s => s.tier)) head('Capital, metros and cities', 'production bias');
     for (const s of mine) {
       if (!s.tier) continue; // villages are counted by resource above
       const row = document.createElement('div'); row.className = 'row';
