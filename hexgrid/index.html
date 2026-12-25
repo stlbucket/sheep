@@ -492,7 +492,11 @@
   const yieldText = (tier, k) => { const [r, c] = yieldOf(tier, k); return `${resSw(k)}${r} ${RESOURCES[k]}` + (c ? ` + ${comSw(k)}${c} ${COMMODITY[k]}` : ''); };
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
-  // and every faction circle has at least one road.
+  // and every faction circle has at least one road. A settlement can only take so many roads:
+  // a village 2, a city 3, a metro 4, a capital 5.
+  const MAX_ROADS = [2, 3, 4, 5];
+  const roadsAt = (i, j) => degree.get(okey(i, j)) || 0;
+  const roadRoom = (i, j) => roadsAt(i, j) < MAX_ROADS[tierOf(i, j)];
   const segs = new Map();         // lattice step (axis, i, j) -> the road it belongs to
   const usedThrough = new Map();  // empty site a road passes through -> that road's axis
   const degree = new Map();       // circle -> how many roads it has
@@ -517,15 +521,15 @@
         for (let f = 1; f <= MAX_SPANS; f++) {
           const pi = s.i + di * f, pj = s.j + dj * f;
           if (hasCircle(pi, pj)) {
-            if (ownerOf(pi, pj) && hash(s.i * 3 + axis, s.j, 3) < 88 && landRun([s.i, s.j], di, dj, f)) addRoad(axis, [s.i, s.j], f);
+            if (ownerOf(pi, pj) && hash(s.i * 3 + axis, s.j, 3) < 88 && roadRoom(s.i, s.j) && roadRoom(pi, pj) && landRun([s.i, s.j], di, dj, f)) addRoad(axis, [s.i, s.j], f);
             break;
           }
           if (through(pi, pj) !== axis) break;
         }
       }
     }
-    // Second pass: a faction circle left with no road gets the shortest one that crosses nothing.
-    // If there is no such road, it has no faction neighbor in reach and reverts to neutral.
+    // Second pass: a faction circle left with no road gets the shortest one that crosses nothing and ends
+    // at a settlement with room for it. If there is no such road, it has no faction neighbor in reach and reverts to neutral.
     for (const s of siteList) {
       if (!s.owner || degree.get(okey(s.i, s.j))) continue;
       let best = null;
@@ -535,7 +539,7 @@
           const pi = s.i + di * f, pj = s.j + dj * f;
           if (!siteOnBoard(pi, pj)) break;
           if (hasCircle(pi, pj)) {
-            if (ownerOf(pi, pj) && (!best || f < best.n) && landRun([s.i, s.j], di, dj, f)) best = { axis, n: f, from: sign > 0 ? [s.i, s.j] : [pi, pj] };
+            if (ownerOf(pi, pj) && roadRoom(pi, pj) && (!best || f < best.n) && landRun([s.i, s.j], di, dj, f)) best = { axis, n: f, from: sign > 0 ? [s.i, s.j] : [pi, pj] };
             break;
           }
           const u = usedThrough.get(okey(pi, pj));
@@ -553,8 +557,9 @@
     buildTerrain();
     assignOwners();
     for (const t of siteList) raise(t.i * SPACING, t.j * SPACING, 2);
+    assignTiers(); // levels first: they set how many roads a settlement can take
     buildRoads();
-    assignTiers();
+    assignTiers(); // again, for any settlement the roads left neutral
     for (const t of siteList) if (t.tier) raise(t.i * SPACING, t.j * SPACING, t.tier + 2); // room for the bigger places
     buildLanes();
     renderTerrain();
@@ -671,7 +676,7 @@
     const nm = document.createElement('span');
     if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = nameOf(s);
     title.appendChild(nm);
-    document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
+    document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j} &middot; roads ${roadsAt(s.i, s.j)} of ${MAX_ROADS[cell.tier]}</span>`;
     document.getElementById('detailRes').innerHTML = cell.resource < 0 ? `${resSw(-1)}produces: nothing` : `produces: ${yieldText(cell.tier, cell.resource)} on a roll of ${numberOf(cell.site[0], cell.site[1])}`;
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
