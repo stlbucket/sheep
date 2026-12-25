@@ -638,12 +638,12 @@
   }
 
   // Full-screen sheets. The detail sheet shows one settlement: its name (click it twice to rename), what it
-  // produces, and one production-bias triangle per level: villages one, cities two, metros three, capitals four.
+  // produces, and one production-bias triangle per level above village: villages none, cities one, metros two, capitals three.
   // A bias is three weights that add up to 1; how they are used comes later.
-  const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'educator', 'officer'], ['entertainer', 'clergy', 'general'], ['leader', 'spy', 'diplomat']];
+  const BIAS = [null, ['worker', 'soldier', 'merchant'], ['entertainer', 'clergy', 'doctor'], ['leader', 'spy', 'diplomat']]; // by level; villages have none
   // Which biases a settlement has. Cumulative: its own level's and every level's below. By level: only its own.
   let byLevel = true;
-  const biasLevels = (tier) => byLevel ? [tier] : Array.from({ length: tier + 1 }, (_, n) => n);
+  const biasLevels = (tier) => !tier ? [] : byLevel ? [tier] : Array.from({ length: tier }, (_, n) => n + 1);
   const BIAS_COLORS = ['#5cc8ff', '#3ddc97', '#ff6ad5', '#ffd23f']; // one per kind of bias: sky, green, magenta, gold
   const detail = document.getElementById('detail'), settings = document.getElementById('settings'), list = document.getElementById('list');
   const openSheet = (el) => el.classList.add('open'), closeSheet = (el) => el.classList.remove('open');
