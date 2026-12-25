@@ -66,12 +66,17 @@
   #roll { flex: none; height: 38px; padding: 0 14px; margin-left: 4px; font: 600 14px ui-monospace, Menlo, monospace; background: rgba(140,196,255,.16); color: #dbe9fb;
     border: 1px solid rgba(140,196,255,.55); border-radius: 9px; cursor: pointer; touch-action: manipulation; }
   #diceSum { font-size: 14px; min-width: 2ch; }
-  #earn { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; display: none; pointer-events: none; box-sizing: border-box; min-width: 230px; max-width: 92vw;
+  #earn { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; display: none; pointer-events: none; box-sizing: border-box; width: 360px; max-width: 94vw;
     padding: 14px 16px; background: rgba(17,19,23,.94); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; color: #e8edf5; font: 14px/1.5 ui-monospace, Menlo, monospace; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
   #earn h4 { margin: 0 0 8px; font-size: 16px; }
-  #earn .fr { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.08); }
-  #earn .fr b { flex: none; width: 64px; }
-  #earn .fr span.got { display: inline-block; margin-right: 10px; white-space: nowrap; }
+  #earn .fr { padding: 6px 0 4px; border-top: 1px solid rgba(255,255,255,.08); }
+  #earn .fr b { display: block; margin-bottom: 3px; }
+  #earn .cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+  #earn .rc { white-space: nowrap; font-size: 15px; font-weight: 600; }
+  #earn .rc .sw { margin-right: 4px; }
+  #earn .rc small { display: block; font-size: 9px; font-weight: 400; line-height: 1.2; color: #aab4c3; }
+  #earn .rc.cm { margin-top: 4px; }
+  #earn .rc.zero { opacity: .28; font-weight: 400; }
   /* settings sits below the header and is see-through, so the board and overview show the effect of each change */
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -1243,9 +1248,10 @@
     for (const s of siteList) { const k = resourceOf(s.i, s.j); if (s.owner && k >= 0 && numberOf(s.i, s.j) === total) { const [r, c] = yieldOf(s.tier, k); got[s.owner][k] += r; made[s.owner][k] += c; } }
     let html = `<h4>Rolled ${total}</h4>`;
     for (let f = 1; f <= NF; f++) {
-      const items = got[f].map((n, k) => n ? `<span class="got">${resSw(k)}${n} ${RESOURCES[k]}</span>` : '').join('')
-        + made[f].map((n, k) => n ? `<span class="got">${comSw(k)}${n} ${COMMODITY[k]}</span>` : '').join('');
-      html += `<div class="fr"><b style="color:${COLORS['c' + f]}">${FACTIONS[f]}</b><div>${items || '<span class="dim">nothing</span>'}</div></div>`;
+      // every resource left to right, greyed out at zero; a resource's commodity sits under it
+      const cols = got[f].map((n, k) => `<div><div class="rc${n ? '' : ' zero'}">${resSw(k)}${n}<small>${RESOURCES[k]}</small></div>`
+        + (k in COMMODITY ? `<div class="rc cm${made[f][k] ? '' : ' zero'}">${comSw(k)}${made[f][k]}<small>${COMMODITY[k]}</small></div>` : '') + '</div>').join('');
+      html += `<div class="fr"><b style="color:${COLORS['c' + f]}">${FACTIONS[f]}</b><div class="cols">${cols}</div></div>`;
     }
     earnBox.innerHTML = html;
     earnBox.style.transition = 'none'; earnBox.style.opacity = 1; earnBox.style.display = 'block';
