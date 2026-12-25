@@ -493,8 +493,8 @@
 
   // Roads, all worked out up front. Rules: a road joins two faction circles (never a neutral one),
   // and every faction circle has at least one road. A settlement can only take so many roads:
-  // a village 2, a city 3, a metro 4, a capital 5.
-  const MAX_ROADS = [2, 3, 4, 5];
+  // a village 3, a city 4, a metro 5, a capital 6.
+  const MAX_ROADS = [3, 4, 5, 6];
   const roadsAt = (i, j) => degree.get(okey(i, j)) || 0;
   const roadRoom = (i, j) => roadsAt(i, j) < MAX_ROADS[tierOf(i, j)];
   const segs = new Map();         // lattice step (axis, i, j) -> the road it belongs to
