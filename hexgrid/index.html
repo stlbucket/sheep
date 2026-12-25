@@ -1183,7 +1183,7 @@
     }, 70);
   }
   // What the roll produced: every settlement on a resource node whose number matches earns its faction one of that resource.
-  // The result shows in a small popup that fades out over 2.42 seconds.
+  // The result shows in a small popup that fades out over 4 seconds.
   const earnBox = document.getElementById('earn');
   function produce(total) {
     rolled = total;
@@ -1197,7 +1197,7 @@
     earnBox.innerHTML = html;
     earnBox.style.transition = 'none'; earnBox.style.opacity = 1; earnBox.style.display = 'block';
     void earnBox.offsetWidth; // start the fade from fully shown
-    earnBox.style.transition = 'opacity 2.42s ease-in'; earnBox.style.opacity = 0;
+    earnBox.style.transition = 'opacity 4s ease-in'; earnBox.style.opacity = 0;
     requestDraw();
   }
   earnBox.addEventListener('transitionend', () => { if (earnBox.style.opacity === '0') earnBox.style.display = 'none'; });
