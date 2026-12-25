@@ -55,6 +55,11 @@
   #tris svg { width: 100%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
   #tris text { fill: #cfd8e6; font: 10px ui-monospace, Menlo, monospace; }
   #btns { display: flex; gap: 8px; padding-top: 6px; }
+  #dice { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
+  #dice svg { flex: none; width: 38px; height: 38px; }
+  #roll { flex: none; height: 38px; padding: 0 14px; margin-left: 4px; font: 600 14px ui-monospace, Menlo, monospace; background: rgba(140,196,255,.16); color: #dbe9fb;
+    border: 1px solid rgba(140,196,255,.55); border-radius: 9px; cursor: pointer; touch-action: manipulation; }
+  #diceSum { font-size: 14px; min-width: 2ch; }
   /* settings sits below the header and is see-through, so the board and overview show the effect of each change */
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -90,6 +95,7 @@
 <button class="ib" id="openList" aria-label="Settlements by faction"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="4" cy="6" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="4" cy="18" r="2"/><rect x="9" y="5" width="13" height="2" rx="1"/><rect x="9" y="11" width="13" height="2" rx="1"/><rect x="9" y="17" width="13" height="2" rx="1"/></svg></button>
 <button class="ib" id="regen" aria-label="New board"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3.5v5h-5"/></svg></button>
 </div>
+<div id="dice"><svg id="die0"></svg><svg id="die1"></svg><svg id="die2"></svg><button id="roll">Roll</button><span id="diceSum"></span></div>
 </div></div>
 <div class="sheet" id="detail"><header><h3 id="detailTitle"></h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body"><div id="detailSub"></div><div id="detailRes"></div><div id="tris"></div></div></div>
@@ -1096,12 +1102,40 @@
     }
     factionsSel.value = 2 + Math.floor(Math.random() * 5);
     seed = (Math.random() * 0xffffffff) >>> 0;
-    bias.clear(); renamed.clear();
+    bias.clear(); renamed.clear(); clearDice();
     applySettings();
     minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
     size = minSize; ox = w / 2; oy = h / 2; syncSlider(); // back to the whole board
     requestDraw();
   });
+  // The turn's dice: three six-sided dice, blank until rolled. A roll tumbles for a moment before it settles.
+  const dice = [0, 0, 0];
+  const PIPS = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]];
+  function showDice(vals, settled) {
+    vals.forEach((v, n) => {
+      const el = document.getElementById('die' + n);
+      el.setAttribute('viewBox', '0 0 38 38');
+      el.setAttribute('aria-label', v ? 'die showing ' + v : 'die not rolled');
+      el.innerHTML = `<rect x="1.5" y="1.5" width="35" height="35" rx="7" fill="${v ? '#f1ede0' : 'rgba(255,255,255,.06)'}" stroke="${v ? '#f1ede0' : 'rgba(255,255,255,.3)'}" stroke-dasharray="${v ? '' : '4 3'}"/>`
+        + PIPS[v].map(([x, y]) => `<circle cx="${19 + x * 9.5}" cy="${19 + y * 9.5}" r="3.6" fill="#15181d"/>`).join('');
+    });
+    document.getElementById('diceSum').textContent = settled && vals[0] ? vals[0] + vals[1] + vals[2] : '';
+  }
+  let rolling = 0;
+  const d6 = () => 1 + Math.floor(Math.random() * 6);
+  function rollDice() {
+    clearInterval(rolling);
+    let ticks = 0;
+    rolling = setInterval(() => {
+      if (++ticks < 7) return showDice([d6(), d6(), d6()], false);
+      clearInterval(rolling);
+      for (let n = 0; n < 3; n++) dice[n] = d6();
+      showDice(dice, true);
+    }, 60);
+  }
+  function clearDice() { clearInterval(rolling); dice.fill(0); showDice(dice, true); }
+  document.getElementById('roll').addEventListener('click', rollDice);
+  clearDice();
   factionsSel.addEventListener('change', applySettings);
   neutralRange.addEventListener('input', applySettings);
   enclaveRange.addEventListener('input', applySettings);
