@@ -315,13 +315,13 @@
 <aside id="right">
 <div class="sheet" id="settings"><header><h3>Settings</h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body">
-<label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="255"><output id="boardOut"></output></label>
+<label class="opt"><span>Board</span><input id="board" type="range" min="105" max="1055" step="50" value="155"><output id="boardOut"></output></label>
 <label class="opt"><span>Settlements</span><input id="nodes" type="range" min="0" max="95" step="5" value="30"><output id="nodesOut"></output></label>
 <label class="opt"><span>Water</span><input id="water" type="range" min="0" max="70" step="5" value="35"><output id="waterOut">35%</output></label>
 <label class="opt"><span>Islands</span><input id="islands" type="range" min="0" max="100" step="5" value="15"><output id="islandsOut">15%</output></label>
-<label class="opt"><span>Resources</span><input id="resources" type="range" min="0" max="100" step="5" value="30"><output id="resourcesOut">30%</output></label>
+<label class="opt"><span>Resources</span><input id="resources" type="range" min="0" max="100" step="5" value="65"><output id="resourcesOut">65%</output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
-<label class="opt" title="The score that wins. The game ends at the end of the round in which a faction reaches it, so everyone has had the same number of turns."><span>Win at</span><input id="winAt" type="number" min="8" max="400" step="1" value="42"><output>pts</output></label>
+<label class="opt" title="The score that wins. The game ends at the end of the round in which a faction reaches it, so everyone has had the same number of turns."><span>Win at</span><input id="winAt" type="number" min="8" max="400" step="1" value="50"><output>pts</output></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
 <label class="opt"><span>Production</span><select id="prodMode"><option value="cum">Cumulative</option><option value="lvl" selected>By level</option></select></label>
@@ -347,14 +347,14 @@
   // The board is finite, square and the same size on every device, so phone and desktop play the same board.
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
   // which holds about 1,000 circles.
-  let BW = 255, BH = 255;  // the Board slider changes these
+  let BW = 155, BH = 155;  // the Board slider changes these
   let DENSITY = 30;        // percent of lattice sites that hold a settlement; the Settlements slider changes it. 0 leaves one per faction
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
   let WATER = 35;         // percent of the board that is water
   let ISLANDS = 15;       // 0 is one land mass, 100 is a dozen islands
-  let RES = 30;           // percent of land nodes that have a resource: scarcity to abundance
+  let RES = 65;           // percent of land nodes that have a resource: scarcity to abundance
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
@@ -797,7 +797,7 @@
   const BANK = 3;                 // how many of one thing the bank takes for one resource
   // The winning score, by number of factions: about what the leader has after sixty rounds on the default board, from
   // games played by the built-in player. The Win at setting overrides it. over is set once the game has been won.
-  const WIN_FOR = { 2: 32, 3: 42, 4: 60, 5: 66, 6: 72 };
+  const WIN_FOR = { 2: 32, 3: 50, 4: 60, 5: 66, 6: 72 };
   let WIN = WIN_FOR[3], over = null; // over: { who: [factions], score, round }
   let harvested = false;          // the faction whose turn it is has taken this turn's harvest
   let rollPaid = false;           // its own roll paid it something, so it gets no harvest this turn
@@ -2634,9 +2634,10 @@
   // TILES_EACH resource tiles for every faction. That many runs out around two thirds of the way through, so the land
   // is fought over in the middle of the game and what is built on it decides the end. Changing the number of factions
   // moves Resources to keep it so, on whatever board is showing: more factions, more of the land has a resource.
-  const TILES_EACH = 24;
+  const TILES_EACH = 20;
+  const fitResources = () => { resRange.value = Math.min(100, Math.max(10, Math.round(100 * TILES_EACH * +factionsSel.value / Math.max(1, nodeList.length) / 5) * 5)); };
   factionsSel.addEventListener('change', () => {
-    resRange.value = Math.min(100, Math.max(10, Math.round(100 * TILES_EACH * +factionsSel.value / Math.max(1, nodeList.length) / 5) * 5));
+    fitResources();
     winInput.value = WIN_FOR[+factionsSel.value]; // and the winning score moves with it
     applySettings();
   });
@@ -2645,7 +2646,7 @@
   waterRange.addEventListener('input', applySettings);
   islandsRange.addEventListener('input', applySettings);
   resRange.addEventListener('input', applySettings);
-  boardRange.addEventListener('input', applySettings);
+  boardRange.addEventListener('input', () => { applySettings(); const was = resRange.value; fitResources(); if (resRange.value !== was) applySettings(); }); // a smaller board needs more of its land to have a resource
   nodesRange.addEventListener('input', applySettings);
   showCounts();
 
