@@ -59,7 +59,7 @@
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
   #settings .opt { height: 44px; padding: 0; gap: 10px; font-size: 14px; max-width: 520px; }
-  #settings .opt span { width: 88px; }
+  #settings .opt span { width: 100px; }
   #settings .opt input { height: 30px; }
   #settings .opt output { width: 44px; }
   #settings .opt select { height: 32px; padding: 0 10px; }
@@ -96,7 +96,7 @@
 <div class="sheet" id="settings"><header><h3>Settings</h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body">
 <label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="405"><output id="boardOut"></output></label>
-<label class="opt"><span>Nodes</span><input id="nodes" type="range" min="15" max="95" step="5" value="30"><output id="nodesOut"></output></label>
+<label class="opt"><span>Settlements</span><input id="nodes" type="range" min="0" max="95" step="5" value="30"><output id="nodesOut"></output></label>
 <label class="opt"><span>Water</span><input id="water" type="range" min="0" max="70" step="5" value="35"><output id="waterOut">35%</output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
@@ -120,7 +120,7 @@
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
   // which holds about 1,000 circles.
   let BW = 405, BH = 405;  // the Board slider changes these
-  let DENSITY = 30;        // percent of lattice sites that hold a node; the Nodes slider changes it
+  let DENSITY = 30;        // percent of lattice sites that hold a settlement; the Settlements slider changes it. 0 leaves one per faction
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
@@ -128,7 +128,7 @@
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
-  const COLORS = { land: '#2b3125', water: '#0f2740', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
+  const COLORS = { land: '#2b3125', water: '#0f2740', empty: 'rgba(170,178,190,.3)', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
   // Six resources, one per circle, shown on its center hex. Placeholder colors, picked to stay clear
   // of the faction colors and their lighter road shades.
   const RESOURCES = ['crops', 'minerals', 'drugs', 'livestock', 'oil', 'wood', 'clay'];
@@ -168,7 +168,7 @@
   // Land and water. Every hex is one or the other, so coasts follow hex edges. Heights come from smooth
   // random noise at three scales; the lowest WATER percent of hexes are water. The ground under every
   // settlement, and one ring beyond it, is then raised to land.
-  let TW = 0, TH = 0, TC = 0, TR = 0, water = new Uint8Array(0), landFrac = 1, terrainImg = document.createElement('canvas');
+  let TW = 0, TH = 0, TC = 0, TR = 0, water = new Uint8Array(0), landFrac = 1, nodeFrac = 1, terrainImg = document.createElement('canvas');
   const tIdx = (q, r) => { const c = q + (r - (r & 1)) / 2 + TC, rr = r + TR; return c < 0 || c >= TW || rr < 0 || rr >= TH ? -1 : rr * TW + c; };
   const isWater = (q, r) => { const k = tIdx(q, r); return k >= 0 && water[k] === 1; };
   function vnoise(x, y, salt) {
@@ -194,7 +194,17 @@
     if (WATER > 0) for (let k = 0; k < hgt.length; k++) if (hgt[k] < cut) water[k] = 1;
     landFrac = 1 - WATER / 100;
     const n = Math.ceil(BW / SPACING);
-    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (hasCircle(i, j)) raise(i * SPACING, j * SPACING, 2);
+    // Every lattice site with land under its center is a node: a place a settlement can stand.
+    nodeSet.clear(); nodeList.length = 0;
+    let sites = 0;
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      if (!siteOnBoard(i, j)) continue;
+      sites++;
+      if (isWater(i * SPACING, j * SPACING)) continue;
+      nodeSet.add(okey(i, j)); nodeList.push([i, j]);
+    }
+    for (const [i, j] of nodeList) raise(i * SPACING, j * SPACING, 1);
+    nodeFrac = nodeList.length / Math.max(1, sites);
   }
   // A picture of the terrain, used when zoomed far out and for the overview.
   function renderTerrain() {
@@ -213,8 +223,15 @@
     }
     g.fillStyle = COLORS.water; g.fill(p);
   }
-  // a settlement needs land under its center; the density is scaled up so the Nodes count holds as water grows
-  const hasCircle = (i, j) => siteOnBoard(i, j) && hash(i, j, 1) < Math.min(100, DENSITY / landFrac) && !isWater(i * SPACING, j * SPACING);
+  // Nodes are all the places a settlement can stand; most are unoccupied. A node is settled when its roll
+  // comes in under the density, scaled up so the count holds as water grows, or when it is a faction's seat.
+  const nodeSet = new Set(), nodeList = [];
+  const hasCircle = (i, j) => owners.has(okey(i, j));
+  // true for the center and ring of an unoccupied node
+  function emptyAt(q, r) {
+    const i = Math.round(q / SPACING), j = Math.round(r / SPACING), k = okey(i, j);
+    return nodeSet.has(k) && !owners.has(k) && dist(q, r, i * SPACING, j * SPACING) <= 1;
+  }
   // true when every hex of the straight run from site a, n lattice steps along the axis, is land
   function landRun(a, di, dj, n) {
     for (let t = 1; t < n * SPACING; t++) if (isWater(a[0] * SPACING + di * t, a[1] * SPACING + dj * t)) return false;
@@ -255,7 +272,7 @@
         for (const [q, r] of wet) {
           const dig = [];
           for (let d = R - 1; d >= near; d--) dig.push(hround(q0 + (q - q0) * d / R + 1e-6, r0 + (r - r0) * d / R + 2e-6));
-          if (dig.some(([a, b]) => cellAt(a, b) || !onBoard(a, b))) continue;
+          if (dig.some(([a, b]) => cellAt(a, b) || emptyAt(a, b) || !onBoard(a, b))) continue;
           for (const [a, b] of dig) if (!isWater(a, b)) water[tIdx(a, b)] = 1;
           gate = [dig[dig.length - 1]];
           break;
@@ -355,16 +372,8 @@
       const roll = hashRaw(s.i, s.j, 80) % 31; // 25 villages : 5 cities : 1 metro
       s.tier = roll === 0 ? 2 : roll <= 5 ? 1 : 0;
     }
-    // the capital is the faction's own circle nearest its seat of power
-    caps.forEach((c, k) => {
-      let best = null, bd = Infinity;
-      for (const s of siteList) {
-        if (s.owner !== k + 1) continue;
-        const d = Math.hypot(s.x - c.x, s.y - c.y);
-        if (d < bd) { bd = d; best = s; }
-      }
-      if (best) { best.tier = 3; capitalList.push(best); }
-    });
+    // the capital is the faction's seat
+    for (const s of siteList) if (s.seat) { s.tier = 3; capitalList.push(s); }
     // a metro right beside a capital would touch it, so it is held to a city
     for (const c of capitalList) for (const s of siteList)
       if (s.tier === 2 && dist(s.i, s.j, c.i, c.j) === 1) s.tier = 1;
@@ -377,8 +386,21 @@
       const ang = turn + (k + (unit(k, 0, 31) - .5) * .45) * 2 * Math.PI / NF, rad = BW * (.25 + .12 * unit(k, 0, 32));
       caps.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, w: .65 + .8 * unit(k, 0, 33) });
     }
-    for (let j = -60; j <= 60; j++) for (let i = -90; i <= 90; i++) {
-      if (!hasCircle(i, j)) continue;
+    // each faction's seat is the node nearest its seat of power; it is always settled and always that faction's
+    const seats = new Map();
+    caps.forEach((c, k) => {
+      let best = -1, bd = Infinity;
+      for (const [i, j] of nodeList) {
+        if (seats.has(okey(i, j))) continue;
+        const d = Math.hypot(SQRT3 * SPACING * (i + j / 2) - c.x, 1.5 * SPACING * j - c.y);
+        if (d < bd) { bd = d; best = okey(i, j); }
+      }
+      if (best >= 0) seats.set(best, k + 1);
+    });
+    const level = Math.min(100, DENSITY / nodeFrac);
+    for (const [i, j] of nodeList) {
+      const seat = seats.get(okey(i, j)) || 0;
+      if (!seat && hash(i, j, 1) >= level) continue;
       const x = SQRT3 * SPACING * (i + j / 2), y = 1.5 * SPACING * j;
       let best = 0, bestScore = Infinity, reach = 0;
       for (let k = 0; k < NF; k++) {
@@ -390,12 +412,13 @@
       // circle counts as being from every capital, by an amount that varies circle to circle
       const middle = Math.exp(-(x * x + y * y) / (BW * .17) ** 2);
       reach *= (1 + .1 * (unit(i, j, 45) - .5)) * (1 + middle * (.5 + 1.6 * unit(i, j, 48)));
-      siteList.push({ i, j, x, y, owner: best + 1, reach });
+      siteList.push({ i, j, x, y, owner: best + 1, reach, seat });
     }
     const cut = siteList.map(s => s.reach).sort((a, b) => a - b)[Math.floor(siteList.length * (1 - NEUTRAL / 100))];
     for (const s of siteList) {
       if (s.reach > cut) s.owner = 0;
       if (hashRaw(s.i, s.j, 46) % 1000 < ENCLAVE * 10) s.owner = 1 + hashRaw(s.i, s.j, 47) % NF; // enclave
+      if (s.seat) s.owner = s.seat;
       owners.set(okey(s.i, s.j), s.owner);
     }
   }
@@ -454,7 +477,7 @@
         }
       }
       if (best) addRoad(best.axis, best.from, best.n);
-      else { s.owner = 0; owners.set(okey(s.i, s.j), 0); }
+      else if (!s.seat) { s.owner = 0; owners.set(okey(s.i, s.j), 0); } // a capital stands even with no road
     }
   }
   const segment = (axis, i, j) => segs.get(skey(axis, i, j)) || null;
@@ -463,6 +486,7 @@
     siteList.length = 0; owners.clear(); segs.clear(); usedThrough.clear(); degree.clear(); roadTotal = 0;
     buildTerrain();
     assignOwners();
+    for (const t of siteList) raise(t.i * SPACING, t.j * SPACING, 2);
     buildRoads();
     assignTiers();
     for (const t of siteList) if (t.tier) raise(t.i * SPACING, t.j * SPACING, t.tier + 2); // room for the bigger places
@@ -529,8 +553,8 @@
     selected = hex;
     if (hex) {
       const cell = cellAt(hex.q, hex.r);
-      const type = cell ? cell.type : isWater(hex.q, hex.r) ? 'water' : 'land';
-      const what = !cell ? type
+      const type = cell ? cell.type : isWater(hex.q, hex.r) ? 'water' : emptyAt(hex.q, hex.r) ? 'empty' : 'land';
+      const what = !cell ? (type === 'empty' ? 'unoccupied node' : type)
         : cell.circle ? `${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} ${cell.site.join(',')}${cell.center ? ' (center)' : ''}`
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
@@ -790,6 +814,11 @@
     mctx.fillRect(0, 0, mw, mh);
     // every circle as a dot in its owner's color
     const dot = Math.max(.8, mw / 60 * Math.min(1.5, 555 / BW));
+    mctx.fillStyle = 'rgba(200,206,216,.22)'; // unoccupied nodes, faint
+    for (const [i, j] of nodeList) {
+      if (owners.has(okey(i, j))) continue;
+      mctx.fillRect((SQRT3 * SPACING * (i + j / 2) + BW / 2) * k - dot / 2, (1.5 * SPACING * j + BH / 2) * k - dot / 2, dot, dot);
+    }
     for (const s of siteList) {
       mctx.fillStyle = COLORS['c' + s.owner];
       mctx.fillRect((s.x + BW / 2) * k - dot / 2, (s.y + BH / 2) * k - dot / 2, dot, dot);
@@ -836,7 +865,7 @@
       cx.push(rad * Math.cos(a)); cy.push(rad * Math.sin(a));
     }
     // one path per color keeps drawing fast when zoomed far out
-    const paths = { land: new Path2D(), water: new Path2D(), road: new Path2D() };
+    const paths = { land: new Path2D(), water: new Path2D(), empty: new Path2D(), road: new Path2D() };
     for (let o = 1; o <= NF; o++) paths['l' + o] = new Path2D();
     for (let o = 0; o <= NF; o++) paths['c' + o] = new Path2D();
     for (let k = 0; k < RESOURCES.length; k++) paths['r' + k] = new Path2D();
@@ -863,6 +892,12 @@
             addHex(pc, q, r + 1); addHex(pc, q, r - 1);
             addHex(pc, q + 1, r - 1); addHex(pc, q - 1, r + 1);
             for (let n = 2; n <= 1 + tierOf(i, j); n++) for (const [dq, dr] of OUTER[n]) addHex(pc, q + dq, r + dr);
+          } else if (nodeSet.has(okey(i, j))) {
+            const through = usedThrough.get(okey(i, j)); // a road running through covers three of the seven hexes
+            for (const [dq, dr] of [[0, 0], ...OUTER[1]]) {
+              if (through !== undefined && (dq === 0 && dr === 0 || (dq * AXES[through][1] === dr * AXES[through][0]))) continue;
+              addHex(paths.empty, q + dq, r + dr);
+            }
           }
           for (let axis = 0; axis < 3; axis++) {
             const road = segment(axis, i, j);
@@ -881,10 +916,13 @@
         const x = ox + dx * (q + r / 2);
         if (Math.abs(x - ox) > edgeX) continue; // past the side of the board
         const cell = cellAt(q, r);
-        const p = paths[cell ? cell.type : isWater(q, r) ? 'water' : 'land'];
-        p.moveTo(x + cx[0], y + cy[0]);
-        for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
-        p.closePath();
+        const wet = isWater(q, r);
+        for (const p of [paths[cell ? cell.type : wet ? 'water' : 'land'], !cell && !wet && emptyAt(q, r) ? paths.empty : null]) {
+          if (!p) continue;
+          p.moveTo(x + cx[0], y + cy[0]);
+          for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
+          p.closePath();
+        }
       }
     }
     for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
@@ -987,6 +1025,7 @@
   function showCounts() {
     document.getElementById('boardOut').textContent = Math.round(BW / SQRT3); // hexes across
     document.getElementById('nodesOut').textContent = siteList.length;
+    document.getElementById('nodesOut').title = nodeList.length + ' nodes';
   }
   function applySettings() {
     if (+nodesRange.value !== DENSITY || +boardRange.value !== BW || +waterRange.value !== WATER) { bias.clear(); renamed.clear(); } // different settlements
