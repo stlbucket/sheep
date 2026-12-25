@@ -101,7 +101,7 @@
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
-<label class="opt"><span>Production</span><select id="prodMode"><option value="cum" selected>Cumulative</option><option value="lvl">By level</option></select></label>
+<label class="opt"><span>Production</span><select id="prodMode"><option value="cum">Cumulative</option><option value="lvl" selected>By level</option></select></label>
 <div id="appBtns"><button id="installBtn">Install app</button><button id="refreshBtn">Hard refresh</button></div>
 <div id="appMsg"></div>
 </div></div>
@@ -550,7 +550,7 @@
   // A bias is three weights that add up to 1; how they are used comes later.
   const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'educator', 'officer'], ['entertainer', 'clergy', 'general'], ['leader', 'spy', 'diplomat']];
   // Which biases a settlement has. Cumulative: its own level's and every level's below. By level: only its own.
-  let byLevel = false;
+  let byLevel = true;
   const biasLevels = (tier) => byLevel ? [tier] : Array.from({ length: tier + 1 }, (_, n) => n);
   const BIAS_COLORS = ['#5cc8ff', '#3ddc97', '#ff6ad5', '#ffd23f']; // one per kind of bias: sky, green, magenta, gold
   const detail = document.getElementById('detail'), settings = document.getElementById('settings'), list = document.getElementById('list');
