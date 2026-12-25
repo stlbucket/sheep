@@ -59,7 +59,7 @@
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
   #settings .opt { height: 44px; padding: 0; gap: 10px; font-size: 14px; max-width: 520px; }
-  #settings .opt span { width: 76px; }
+  #settings .opt span { width: 88px; }
   #settings .opt input { height: 30px; }
   #settings .opt output { width: 44px; }
   #settings .opt select { height: 32px; padding: 0 10px; }
@@ -101,6 +101,7 @@
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
+<label class="opt"><span>Production</span><select id="prodMode"><option value="cum" selected>Cumulative</option><option value="lvl">By level</option></select></label>
 <div id="appBtns"><button id="installBtn">Install app</button><button id="refreshBtn">Hard refresh</button></div>
 <div id="appMsg"></div>
 </div></div>
@@ -548,6 +549,9 @@
   // produces, and one production-bias triangle per level: villages one, cities two, metros three, capitals four.
   // A bias is three weights that add up to 1; how they are used comes later.
   const BIAS = [['worker', 'soldier', 'merchant'], ['doctor', 'educator', 'officer'], ['entertainer', 'clergy', 'general'], ['leader', 'spy', 'diplomat']];
+  // Which biases a settlement has. Cumulative: its own level's and every level's below. By level: only its own.
+  let byLevel = false;
+  const biasLevels = (tier) => byLevel ? [tier] : Array.from({ length: tier + 1 }, (_, n) => n);
   const BIAS_COLORS = ['#5cc8ff', '#3ddc97', '#ff6ad5', '#ffd23f']; // one per kind of bias: sky, green, magenta, gold
   const detail = document.getElementById('detail'), settings = document.getElementById('settings'), list = document.getElementById('list');
   const openSheet = (el) => el.classList.add('open'), closeSheet = (el) => el.classList.remove('open');
@@ -578,7 +582,7 @@
     document.getElementById('detailRes').innerHTML = `<span class="sw" style="background:${COLORS['r' + cell.resource]}"></span>produces: ${RESOURCES[cell.resource]}`;
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
-    for (let n = 0; n <= cell.tier; n++) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
+    for (const n of biasLevels(cell.tier)) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
     openSheet(detail);
   }
   // Rename: two clicks (or taps) on the name within half a second turn it into a text box.
@@ -684,7 +688,7 @@
       nm.appendChild(a); nm.appendChild(b); row.appendChild(nm);
       const minis = document.createElement('div'); minis.className = 'minis';
       const set = biasOf(s);
-      for (let n = 0; n <= s.tier; n++) minis.appendChild(miniTri(set[n], BIAS_COLORS[n], BIAS[n].map((w, k) => `${w} ${Math.round(set[n][k] * 100)}`).join(', ')));
+      for (const n of biasLevels(s.tier)) minis.appendChild(miniTri(set[n], BIAS_COLORS[n], BIAS[n].map((w, k) => `${w} ${Math.round(set[n][k] * 100)}`).join(', ')));
       row.appendChild(minis);
       row.addEventListener('click', () => {
         closeSheet(list);
@@ -702,6 +706,7 @@
   }
   document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
   document.getElementById('openList').addEventListener('click', showList);
+  document.getElementById('prodMode').addEventListener('change', (e) => { byLevel = e.target.value === 'lvl'; });
 
   // Install as an app, and hard refresh. The service worker makes the page installable and lets it open offline.
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
