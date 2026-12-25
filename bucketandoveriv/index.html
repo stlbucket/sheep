@@ -1348,7 +1348,7 @@
       return `<div class="stand"><b style="color:${COLORS['c' + f]}">${FACTIONS[f]}</b><strong>${scoreOf(f)}</strong><span class="dim">${sums}${scoreOf(f) === top && top ? (fs.filter(o => scoreOf(o) === top).length > 1 ? ' &middot; tied for the lead' : ' &middot; leading') : ''}</span></div>`;
     }).join('');
     const icon = (k) => `<img src="${texUrl[k]}" alt="">`;
-    const uses = RESOURCES.map((n) => BUILDS.slice(0, 4).filter(b => b.cost.includes(n)).map(b => b.name.toLowerCase()));
+    const uses = RESOURCES.map((n) => BUILDS.slice(0, 5).filter(b => b.cost.includes(n)).map(b => b.name.toLowerCase()));
     document.getElementById('helpBody').innerHTML = `
       <div class="score"><h4>Score: first to ${WIN} points wins</h4>
         <p>Every settlement you own is worth points. Bigger settlements are worth more. Nothing else scores.</p>
@@ -1369,7 +1369,7 @@
         <li><b>Done</b> (<kbd>space</kbd>) passes the turn.</li>
       </ol>
       <h4>What you can build</h4>
-      <table>${BUILDS.slice(0, 4).map((b, n) => `<tr><td><b>${b.name}</b></td><td>${b.cost}</td><td class="dim">${['From any of your settlements or road ends to the next node. Scores nothing; opens places for villages.', `At the end of one of your roads, on an unsettled resource node; never on land with no resource. +${POINTS[0]} point.`, `Grows one of your villages. +${POINTS[1] - POINTS[0]} point, pays more, and makes people.`, `Grows one of your cities. +${POINTS[2] - POINTS[1]} point.`][n]}</td></tr>`).join('')}</table>
+      <table>${PLACEABLE.map((b, n) => `<tr><td><b>${b.name}</b></td><td>${b.cost}</td><td class="dim">${['From any of your settlements or road ends to the next node. Scores nothing; opens places for villages.', `At the end of one of your roads, on an unsettled resource node; never on land with no resource. +${POINTS[0]} point.`, `Grows one of your villages. +${POINTS[1] - POINTS[0]} point, pays more, and makes people.`, `Grows one of your cities. +${POINTS[2] - POINTS[1]} point.`, `Makes one of your cities your capital, once you have ${CAPITAL_CITIES} settlements of city size or bigger. One per faction. +${POINTS[3] - POINTS[1]} points, and it turns out leaders, spies and diplomats. The clergy in its cost only come from a metro.`][n]}</td></tr>`).join('')}</table>
       <h4>Reading the board</h4>
       <p>Every node is a bordered tile. A resource node's tile has the resource's color and its icon at the top edge; the seven are listed below. Grey-green tiles with a tuft of grass give nothing and can never be settled, though roads may cross them; blue tiles with waves are sea. The number on the pale disc in its middle is the dice total it pays on: with two dice 6, 7 and 8 come up most, 2 and 12 least. A settlement is a block in its faction's color in the middle of its tile, outlined in black, with a white mark for its size: a house for a village, towers for a city, a skyline for a metro, a crown for a capital. Roads are lines in the faction's color.</p>
       <div class="res">${RESOURCES.map((n, k) => `${icon(k)}<div><b>${cap1(n)}</b>${k in COMMODITY ? ` <span class="dim">&middot; cities also make ${COMMODITY[k]} from it</span>` : ''}<br><span class="dim">${uses[k].length ? 'used for: ' + uses[k].join(', ') : 'not needed for the first builds'}</span></div>`).join('')}</div>
@@ -1836,6 +1836,7 @@
     ['Village', 'crops, livestock, wood, worker'],
     ['City', '2 clay, 2 crops, wood, coin, 2 worker', 'village'],
     ['Metro', '2 clay, 2 minerals, cloth, paper, fuel, worker, merchant', 'city'],
+    ['Capital', 'drugs, coin, cloth, paper, fuel, soldier, merchant, clergy', 'city'],
     ['Army', 'crops, minerals, fuel, soldier'],
     ['Market', 'wood, coin, merchant'],
     ['Port', 'wood, cloth, merchant'],
@@ -1884,6 +1885,7 @@
     const sn = snaps[n], fill = (to, from) => { to.clear(); for (const [k, v] of from) to.set(k, v); };
     siteList.length = 0; siteAt.clear();
     for (const t of sn.sites) { const c = { ...t }; siteList.push(c); siteAt.set(okey(c.i, c.j), c); }
+    capitalList.length = 0; for (const c of siteList) if (c.tier === 3) capitalList.push(c); // capitals come and go with the builds
     fill(owners, sn.owners); fill(tiers, sn.tiers); fill(degree, sn.degree); fill(usedThrough, sn.usedThrough); fill(segs, sn.segs);
     builtRoads.length = 0; builtRoads.push(...sn.roads); roadTotal = sn.roadTotal;
     stock = cloneStock(sn.stock); gain = sn.gain && cloneStock(sn.gain);
@@ -1914,7 +1916,7 @@
     if (viewing) { botSay.style.display = 'block'; botSay.style.setProperty('--fc', '#f5a524'); botSay.innerHTML = `<b>Looking back</b>${snaps[n].label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}`; }
     else if (at !== undefined) botSay.style.display = 'none';
   }
-  const newMetrics = () => ({ rolls: 0, dead: 0, dice: {}, f: Array.from({ length: 7 }, () => ({ turns: 0, builtTurns: 0, wait: 0, longest: 0, builds: [0, 0, 0, 0], first: [0, 0, 0, 0],
+  const newMetrics = () => ({ rolls: 0, dead: 0, dice: {}, f: Array.from({ length: 7 }, () => ({ turns: 0, builtTurns: 0, wait: 0, longest: 0, builds: [0, 0, 0, 0, 0], first: [0, 0, 0, 0, 0],
     roll: blank(), exp: blank(), harvests: 0, harvRes: 0, harvCom: 0, workers: 0, trades: 0, dry: 0, ready: 0, choice: 0, blocked: {}, held: [0, 0, 0] })) });
   // what one roll brings each faction on average, from what it owns now
   function expectedRoll() {
@@ -1990,7 +1992,7 @@
     L(`Bucketandoveriv log. ${dealMode === 'start' ? 'New game' : 'Populated board, not a new game'}: board ${BW} (${Math.round(BW / SQRT3)} hexes across), ${NF} factions, ${DICE} dice, water ${WATER}%, islands ${ISLANDS}%, resources ${RES}%.`);
     L('Resource shares: ' + RESOURCES.map((n, k) => `${n} ${RES_SHARE[k]}`).join(', ') + `. Land nodes: ${nodeList.length}, with a resource: ${nodeList.filter(([i, j]) => resourceOf(i, j) >= 0).length}.`);
     L(`Winning score: ${WIN}. The game ends at the end of the round in which a faction reaches it; the highest score then wins.`);
-    L('Costs: ' + BUILDS.slice(0, 4).map(b => `${b.name} = ${b.cost}`).join(' | '));
+    L('Costs: ' + BUILDS.slice(0, 5).map(b => `${b.name} = ${b.cost}`).join(' | '));
     L(`Turn: a faction with a city gets 1 worker and rolls; if its own roll paid it nothing it may harvest one of its own settlements (it pays out its resources as if rolled, no people); it may trade ${BANK} of one resource or commodity to the bank for 1 resource, and builds.`);
     L('Notation: wood@8 is a wood node that pays on a roll of 8.');
     if (dealMode === 'start') for (let f = 1; f <= NF; f++) L(`Deal ${FACTIONS[f]}: ` + siteList.filter(s => s.owner === f).map(s => nodeText(s.i, s.j)).join(', '));
@@ -2173,7 +2175,11 @@
   // reaches (a settlement of its own, or the end of a road it laid) to the next land node in a straight line; a
   // village goes on an unsettled node at the end of one of its roads. A city is a village made bigger, a metro a city.
   const buildEl = document.getElementById('build');
-  const PLACEABLE = BUILDS.slice(0, 4); // road, village, city, metro; the rest cannot be built yet
+  const PLACEABLE = BUILDS.slice(0, 5); // road, village, city, metro, capital; the rest cannot be built yet
+  // A capital: a faction with CAPITAL_CITIES settlements of city size or bigger may make one of its cities its capital.
+  // One to a faction. The clergy in its cost only come from a metro, so a metro has to come first.
+  const CAPITAL_CITIES = 5;
+  const citiesOf = (f) => siteList.filter(s => s.owner === f && s.tier >= 1).length, hasCapital = (f) => siteList.some(s => s.owner === f && s.tier === 3);
   // Two things a faction can do on its turn besides build, both after its roll. Harvest, once a turn and only when
   // its own roll paid it nothing: one of its
   // own settlements pays out its resources and commodities as if its number had come up; no people come of it.
@@ -2217,6 +2223,9 @@
         const k = okey(e[0], e[1]);
         if (!owners.has(k) && nodeSet.has(k) && !seen.has(k) && resourceOf(e[0], e[1]) >= 0) { seen.add(k); out.push({ a: e, tier: 0 }); } // never on land with no resource
       }
+    } else if (b.name === 'Capital') {
+      if (!hasCapital(f) && citiesOf(f) >= CAPITAL_CITIES) for (const s of siteList) // a capital right beside a metro would touch it
+        if (s.owner === f && s.tier === 1 && !siteList.some(m => m.tier >= 2 && dist(s.i, s.j, m.i, m.j) === 1)) out.push({ a: [s.i, s.j], tier: 3, s });
     } else {
       const from = b.name === 'City' ? 0 : 1; // the level it is built up from
       for (const s of siteList) // a metro right beside a capital would touch it
@@ -2257,7 +2266,8 @@
       did = `village on ${nodeText(i, j)}`;
     } else {
       const s = sp.s;
-      s.tier++; tiers.set(okey(s.i, s.j), s.tier); grew = true;
+      s.tier = sp.tier; tiers.set(okey(s.i, s.j), s.tier); grew = true;
+      if (s.tier === 3) capitalList.push(s);
       raise(s.i * SPACING, s.j * SPACING, s.tier + 2); // room for the bigger place
       if (!s.name) { // a new city gets a name nobody else has
         const used = new Set(siteList.map(t => t.name)), h = hashRaw(s.i, s.j, 93);
@@ -2301,7 +2311,7 @@
       else buildEl.innerHTML = `<button data-b="h" aria-pressed="${placing === HARVEST}"${rollPaid || harvested || !spotsFor(HARVEST, turn).length ? ' disabled' : ''} title="Harvest: when your own roll pays you nothing, one of your settlements pays out as if its number had been rolled. ${rollPaid ? 'Your roll paid you this turn' : harvested ? 'Already taken this turn' : 'Pick it, then tap one of your settlements'}."><b>Harvest</b><span>${rollPaid ? 'roll paid' : harvested ? 'taken' : 'dry roll'}</span></button>`
         + PLACEABLE.map((b, n) => {
         const pays = affordable(turn, b), where = pays && spotsFor(b, turn).length > 0;
-        const why = !pays ? 'not enough to pay for it' : !where ? 'nowhere to put it yet' : 'pick it, then tap a marked place on the board';
+        const why = b.name === 'Capital' && hasCapital(turn) ? 'you already have your capital' : b.name === 'Capital' && citiesOf(turn) < CAPITAL_CITIES ? `needs ${CAPITAL_CITIES} cities, you have ${citiesOf(turn)}` : !pays ? 'not enough to pay for it' : !where ? 'nowhere to put it yet' : 'pick it, then tap a marked place on the board';
         return `<button data-b="${n}" aria-pressed="${placing === b}"${pays && where ? '' : ' disabled'} title="${b.name}: ${b.cost}. ${cap1(why)}."><b>${b.name}</b><span>${b.need.map(([grp, k, c]) => swOf(grp, k) + (c > 1 ? `<i>${c}</i>` : '')).join('')}</span></button>`;
       }).join('')
         + `<button data-b="t"${give.length ? '' : ' disabled'} title="Bank: give ${BANK} of one resource or commodity, get 1 resource of your choice. ${give.length ? 'Open it to pick' : `You hold ${BANK} of nothing`}."><b>Bank</b><span>${BANK} for 1</span></button>`
@@ -2389,7 +2399,7 @@
   const shortOf = (f, b) => b.need.map(([grp, k, n]) => [grp, k, n - stock[f][grp][k]]).filter(t => t[2] > 0);
   function botGoal(f) {
     const d = stepsToResource();
-    const opts = [PLACEABLE[2], PLACEABLE[1]].filter(b => spotsFor(b, f).length);
+    const opts = [PLACEABLE[4], PLACEABLE[2], PLACEABLE[1]].filter(b => spotsFor(b, f).length);
     if (spotsFor(PLACEABLE[0], f).some(sp => d.has(okey(sp.b[0], sp.b[1])) && !owners.has(okey(sp.b[0], sp.b[1])))) opts.push(PLACEABLE[0]);
     const lack = (b) => shortOf(f, b).reduce((t, x) => t + x[2], 0);
     return opts.length ? opts.reduce((top, b) => lack(b) < lack(top) ? b : top) : null;
@@ -2415,7 +2425,7 @@
   // the next thing to build this turn, or nothing
   function botBuild(f) {
     const can = PLACEABLE.map(b => affordable(f, b) ? spotsFor(b, f) : []);
-    for (const n of [3, 2]) if (can[n].length) return { b: PLACEABLE[n], sp: best(can[n], sp => growth(sp.s, f)) };
+    for (const n of [4, 3, 2]) if (can[n].length) return { b: PLACEABLE[n], sp: best(can[n], sp => growth(sp.s, f)) };
     if (can[1].length) return { b: PLACEABLE[1], sp: best(can[1], sp => worth(sp.a[0], sp.a[1], f)) };
     if (!can[0].length) return null;
     if (spotsFor(PLACEABLE[1], f).length && stock[f].res[5] < 2) return null; // a village is waiting for this wood
