@@ -98,6 +98,7 @@
 <label class="opt"><span>Board</span><input id="board" type="range" min="255" max="1055" step="50" value="405"><output id="boardOut"></output></label>
 <label class="opt"><span>Settlements</span><input id="nodes" type="range" min="0" max="95" step="5" value="30"><output id="nodesOut"></output></label>
 <label class="opt"><span>Water</span><input id="water" type="range" min="0" max="70" step="5" value="35"><output id="waterOut">35%</output></label>
+<label class="opt"><span>Islands</span><input id="islands" type="range" min="0" max="100" step="5" value="30"><output id="islandsOut">30%</output></label>
 <label class="opt"><span>Factions</span><select id="factions"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
 <label class="opt"><span>Neutral</span><input id="neutral" type="range" min="10" max="90" step="5" value="40"><output id="neutralOut">40%</output></label>
 <label class="opt"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
@@ -125,6 +126,7 @@
 
   const FACTIONS = ['Neutral', 'Red', 'Amber', 'Green', 'Violet', 'Pink', 'Cream'];
   let WATER = 35;         // percent of the board that is water
+  let ISLANDS = 30;       // 0 is one big land mass, 100 is many small islands
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
@@ -184,11 +186,15 @@
   }
   function buildTerrain() {
     TR = Math.floor(BH / 3) + 1; TC = Math.ceil(BW / (2 * SQRT3)) + 2; TW = 2 * TC + 1; TH = 2 * TR + 1;
-    const hgt = new Float32Array(TW * TH);
+    const hgt = new Float32Array(TW * TH), t = ISLANDS / 100;
     water = new Uint8Array(TW * TH);
     for (let r = -TR; r <= TR; r++) for (let c = -TC; c <= TC; c++) {
       const q = c - (r - (r & 1)) / 2, x = SQRT3 * (q + r / 2), y = 1.5 * r;
-      hgt[(r + TR) * TW + c + TC] = vnoise(x / 120, y / 120, 200) + .5 * vnoise(x / 50, y / 50, 201) + .25 * vnoise(x / 22, y / 22, 202);
+      // Low settings lean on the broad swells and a rise toward the middle of the board, which gathers the land
+      // into one mass; high settings lean on the short swells, which break it into islands.
+      const mid = 1 - (x * x + y * y) / (BW * BW / 4);
+      hgt[(r + TR) * TW + c + TC] = (1 - t) * vnoise(x / 120, y / 120, 200) + (.3 + .9 * t) * vnoise(x / 45, y / 45, 201)
+        + (.15 + .5 * t) * vnoise(x / 20, y / 20, 202) + (1 - t) * (1 - t) * .7 * mid;
     }
     const cut = hgt.slice().sort()[Math.floor(hgt.length * WATER / 100)];
     if (WATER > 0) for (let k = 0; k < hgt.length; k++) if (hgt[k] < cut) water[k] = 1;
@@ -1021,7 +1027,7 @@
   });
 
   // Board settings: change either and the factions and roads are dealt again on the same circles.
-  const waterRange = document.getElementById('water');
+  const waterRange = document.getElementById('water'), islandsRange = document.getElementById('islands');
   const factionsSel = document.getElementById('factions'), neutralRange = document.getElementById('neutral'), enclaveRange = document.getElementById('enclave');
   const boardRange = document.getElementById('board'), nodesRange = document.getElementById('nodes');
   function showCounts() {
@@ -1030,7 +1036,7 @@
     document.getElementById('nodesOut').title = nodeList.length + ' nodes';
   }
   function applySettings() {
-    if (+nodesRange.value !== DENSITY || +boardRange.value !== BW || +waterRange.value !== WATER) { bias.clear(); renamed.clear(); } // different settlements
+    if (+nodesRange.value !== DENSITY || +boardRange.value !== BW || +waterRange.value !== WATER || +islandsRange.value !== ISLANDS) { bias.clear(); renamed.clear(); } // different settlements
     DENSITY = +nodesRange.value;
     if (+boardRange.value !== BW) { // new board size: start again from the whole board
       BW = BH = +boardRange.value;
@@ -1038,6 +1044,7 @@
       size = minSize; ox = w / 2; oy = h / 2;
       syncSlider();
     }
+    ISLANDS = +islandsRange.value; document.getElementById('islandsOut').textContent = ISLANDS + '%';
     WATER = +waterRange.value; document.getElementById('waterOut').textContent = WATER + '%';
     NF = +factionsSel.value; NEUTRAL = +neutralRange.value; ENCLAVE = +enclaveRange.value;
     document.getElementById('enclaveOut').textContent = ENCLAVE + '%';
@@ -1049,7 +1056,7 @@
   }
   // New board: a fresh deal, with every slider nudged at random by up to a tenth of its range and any number of factions.
   document.getElementById('regen').addEventListener('click', () => {
-    for (const r of [boardRange, nodesRange, waterRange, neutralRange, enclaveRange]) {
+    for (const r of [boardRange, nodesRange, waterRange, islandsRange, neutralRange, enclaveRange]) {
       const lo = +r.min, hi = +r.max, step = +r.step;
       const v = +r.value + (Math.random() * 2 - 1) * (hi - lo) * .1;
       r.value = Math.min(hi, Math.max(lo, lo + Math.round((v - lo) / step) * step));
@@ -1066,6 +1073,7 @@
   neutralRange.addEventListener('input', applySettings);
   enclaveRange.addEventListener('input', applySettings);
   waterRange.addEventListener('input', applySettings);
+  islandsRange.addEventListener('input', applySettings);
   boardRange.addEventListener('input', applySettings);
   nodesRange.addEventListener('input', applySettings);
   showCounts();
