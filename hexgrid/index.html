@@ -128,7 +128,7 @@
   let NF = 3;             // how many factions, 2 to 6
   let ENCLAVE = 10;       // percent of circles flipped to a random faction
   let NEUTRAL = 40;       // percent of circles left neutral
-  const COLORS = { land: '#2b3125', water: '#0f2740', empty: 'rgba(170,178,190,.3)', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
+  const COLORS = { land: '#2b3125', water: '#0f2740', empty: 'rgba(170,178,190,.3)', wnode: 'rgba(120,175,235,.3)', road: '#8cc4ff', c0: '#7d8796', c1: '#e5484d', c2: '#f5a524', c3: '#30a46c', c4: '#a05cf0', c5: '#f062b0', c6: '#e9e2cc' };
   // Six resources, one per circle, shown on its center hex. Placeholder colors, picked to stay clear
   // of the faction colors and their lighter road shades.
   const RESOURCES = ['crops', 'minerals', 'drugs', 'livestock', 'oil', 'wood', 'clay'];
@@ -204,6 +204,10 @@
       nodeSet.add(okey(i, j)); nodeList.push([i, j]);
     }
     for (const [i, j] of nodeList) raise(i * SPACING, j * SPACING, 1);
+    // the rest, with water under the center, are water nodes
+    waterSet.clear(); waterList.length = 0;
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++)
+      if (siteOnBoard(i, j) && isWater(i * SPACING, j * SPACING)) { waterSet.add(okey(i, j)); waterList.push([i, j]); }
     nodeFrac = nodeList.length / Math.max(1, sites);
   }
   // A picture of the terrain, used when zoomed far out and for the overview.
@@ -238,82 +242,74 @@
     return true;
   }
 
-  // Shipping lanes. A city, metro or capital with water within two hexes of its edge is a port. Each port is joined
-  // to its two nearest ports by sea: a path of water hexes, found by spreading out over the water, that is free
-  // to turn and go round land.
-  let lanes = [];
+  // Shipping lanes. Every lattice site with water under its center is a water node, a waypoint. Two neighboring
+  // waypoints are linked when the straight run of hexes between them is all water. A city, metro or capital is a
+  // port when a neighboring site is a waypoint and the run out to it is water, or nearly: up to three land hexes
+  // are dug out as an inlet. Each port is joined to its two nearest ports through the waypoints, so every lane
+  // is a chain of straight legs from waypoint to waypoint.
+  let lanes = [];                 // the legs in use: {a: [i, j], b: [i, j], owners: Set}
   const HDIR = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-  const hkey = (q, r) => (q + 2048) * 4096 + (r + 2048);
-  function hround(fq, fr) { // the hex a fractional position falls in
-    const fy = -fq - fr;
-    let x = Math.round(fq), y = Math.round(fy), z = Math.round(fr);
-    const ex = Math.abs(x - fq), ey = Math.abs(y - fy), ez = Math.abs(z - fr);
-    if (ex > ey && ex > ez) x = -y - z; else if (ey <= ez) z = -x - y;
-    return [x, z];
-  }
-  function ringOf(q0, r0, R) {
-    const out = [];
-    let q = q0 + HDIR[4][0] * R, r = r0 + HDIR[4][1] * R;
-    for (let d = 0; d < 6; d++) for (let t = 0; t < R; t++) { out.push([q, r]); q += HDIR[d][0]; r += HDIR[d][1]; }
-    return out;
+  const waterSet = new Set(), waterList = [];
+  const waterNodeAt = (q, r) => { const i = Math.round(q / SPACING), j = Math.round(r / SPACING); return waterSet.has(okey(i, j)) && dist(q, r, i * SPACING, j * SPACING) <= 1; };
+  function waterRun(i, j, di, dj) {
+    for (let t = 1; t < SPACING; t++) { const q = i * SPACING + di * t, r = j * SPACING + dj * t; if (!onBoard(q, r) || !isWater(q, r)) return false; }
+    return true;
   }
   function buildLanes() {
     lanes = [];
-    const ports = [];
+    const ports = [], portsAt = new Map();
     for (const s of siteList) {
       if (s.tier < 1) continue; // villages have no harbor
-      // Water right at the edge makes it a port as it stands. Water up to three hexes further off does too:
-      // a one-hex inlet is dug in to the edge, as long as no road or settlement is in the way.
-      const q0 = s.i * SPACING, r0 = s.j * SPACING, near = s.tier + 3;
-      let gate = [];
-      for (let R = near; R <= near + 3 && !gate.length; R++) {
-        const wet = ringOf(q0, r0, R).filter(([q, r]) => onBoard(q, r) && isWater(q, r));
-        if (R === near) { gate = wet; continue; }
-        for (const [q, r] of wet) {
-          const dig = [];
-          for (let d = R - 1; d >= near; d--) dig.push(hround(q0 + (q - q0) * d / R + 1e-6, r0 + (r - r0) * d / R + 2e-6));
-          if (dig.some(([a, b]) => cellAt(a, b) || emptyAt(a, b) || !onBoard(a, b))) continue;
-          for (const [a, b] of dig) if (!isWater(a, b)) water[tIdx(a, b)] = 1;
-          gate = [dig[dig.length - 1]];
-          break;
+      const links = [];
+      for (const [di, dj] of HDIR) {
+        const wi = s.i + di, wj = s.j + dj;
+        if (!waterSet.has(okey(wi, wj))) continue;
+        const dig = [];
+        let ok = true;
+        for (let t = s.tier + 3; t < SPACING && ok; t++) {
+          const q = s.i * SPACING + di * t, r = s.j * SPACING + dj * t;
+          if (isWater(q, r)) continue;
+          if (cellAt(q, r) || emptyAt(q, r) || !onBoard(q, r)) ok = false; else dig.push([q, r]);
         }
+        if (!ok || dig.length > 3) continue;
+        for (const [q, r] of dig) water[tIdx(q, r)] = 1;
+        links.push([wi, wj]);
       }
-      if (gate.length) ports.push({ s, gate });
+      if (!links.length) continue;
+      for (const [wi, wj] of links) { const k = okey(wi, wj); if (!portsAt.has(k)) portsAt.set(k, []); portsAt.get(k).push(ports.length); }
+      ports.push({ s, links });
     }
-    const portAt = new Map();
-    ports.forEach((p, n) => { for (const [q, r] of p.gate) if (!portAt.has(hkey(q, r))) portAt.set(hkey(q, r), n); });
-    const done = new Set();
+    const legs = new Map(), done = new Set();
+    const addLeg = (a, b, owner) => {
+      const ka = okey(a[0], a[1]), kb = okey(b[0], b[1]), key = ka < kb ? ka + ':' + kb : kb + ':' + ka;
+      if (!legs.has(key)) legs.set(key, { a, b, owners: new Set() });
+      legs.get(key).owners.add(owner);
+    };
     ports.forEach((p, n) => {
-      const dist = new Map(), queue = [], found = [];
-      for (const [q, r] of p.gate) { dist.set(hkey(q, r), 0); queue.push(q, r); }
-      for (let at = 0; at < queue.length && found.length < 2; at += 2) {
-        const q = queue[at], r = queue[at + 1], d = dist.get(hkey(q, r));
-        const o = portAt.get(hkey(q, r));
-        if (o !== undefined && o !== n && !found.some(f => f.o === o)) found.push({ o, q, r });
-        if (d >= 90) continue;
-        for (const [dq, dr] of HDIR) {
-          const nq = q + dq, nr = r + dr, k = hkey(nq, nr);
-          if (dist.has(k) || !onBoard(nq, nr) || !isWater(nq, nr)) continue;
-          dist.set(k, d + 1); queue.push(nq, nr);
+      const from = new Map(), depth = new Map(), queue = [], found = [];
+      for (const [i, j] of p.links) { from.set(okey(i, j), null); depth.set(okey(i, j), 0); queue.push([i, j]); }
+      for (let at = 0; at < queue.length && found.length < 2; at++) {
+        const [i, j] = queue[at], k = okey(i, j);
+        for (const o of portsAt.get(k) || []) if (o !== n && !found.some(f => f.o === o) && found.length < 2) found.push({ o, at: [i, j] });
+        if (depth.get(k) >= 14) continue;
+        for (const [di, dj] of HDIR) {
+          const nk = okey(i + di, j + dj);
+          if (from.has(nk) || !waterSet.has(nk) || !waterRun(i, j, di, dj)) continue;
+          from.set(nk, [i, j]); depth.set(nk, depth.get(k) + 1); queue.push([i + di, j + dj]);
         }
       }
       for (const f of found) {
         const pair = Math.min(n, f.o) + ':' + Math.max(n, f.o);
         if (done.has(pair)) continue;
         done.add(pair);
-        // walk back to this port, keeping to the same heading while that still leads home, so the lane runs straight where it can
-        const path = [[f.q, f.r]];
-        let q = f.q, r = f.r, d = dist.get(hkey(q, r)), heading = -1;
-        while (d > 0) {
-          let pick = -1;
-          if (heading >= 0 && dist.get(hkey(q + HDIR[heading][0], r + HDIR[heading][1])) === d - 1) pick = heading;
-          else for (let h = 0; h < 6; h++) if (dist.get(hkey(q + HDIR[h][0], r + HDIR[h][1])) === d - 1) { pick = h; break; }
-          q += HDIR[pick][0]; r += HDIR[pick][1]; d--; heading = pick;
-          path.push([q, r]);
-        }
-        lanes.push({ a: ports[f.o].s, b: p.s, path });
+        const o = ports[f.o].s, path = [[o.i, o.j]];
+        for (let w = f.at; w; w = from.get(okey(w[0], w[1]))) path.push(w);
+        path.push([p.s.i, p.s.j]);
+        // the half nearer each port carries that port's color
+        for (let t = 0; t < path.length - 1; t++) addLeg(path[t], path[t + 1], t < (path.length - 1) / 2 ? o.owner : p.s.owner);
       }
     });
+    lanes = [...legs.values()];
   }
   // An empty site lets a road through in at most one direction. That is what rules out crossings:
   // roads can only meet at a site, and a site is either a circle or a single through-road.
@@ -553,8 +549,8 @@
     selected = hex;
     if (hex) {
       const cell = cellAt(hex.q, hex.r);
-      const type = cell ? cell.type : isWater(hex.q, hex.r) ? 'water' : emptyAt(hex.q, hex.r) ? 'empty' : 'land';
-      const what = !cell ? (type === 'empty' ? 'unoccupied node' : type)
+      const type = cell ? cell.type : isWater(hex.q, hex.r) ? (waterNodeAt(hex.q, hex.r) ? 'wnode' : 'water') : emptyAt(hex.q, hex.r) ? 'empty' : 'land';
+      const what = !cell ? (type === 'empty' ? 'unoccupied node' : type === 'wnode' ? 'water node' : type)
         : cell.circle ? `${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} ${cell.site.join(',')}${cell.center ? ' (center)' : ''}`
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
@@ -865,7 +861,7 @@
       cx.push(rad * Math.cos(a)); cy.push(rad * Math.sin(a));
     }
     // one path per color keeps drawing fast when zoomed far out
-    const paths = { land: new Path2D(), water: new Path2D(), empty: new Path2D(), road: new Path2D() };
+    const paths = { land: new Path2D(), water: new Path2D(), empty: new Path2D(), wnode: new Path2D(), road: new Path2D() };
     for (let o = 1; o <= NF; o++) paths['l' + o] = new Path2D();
     for (let o = 0; o <= NF; o++) paths['c' + o] = new Path2D();
     for (let k = 0; k < RESOURCES.length; k++) paths['r' + k] = new Path2D();
@@ -898,6 +894,8 @@
               if (through !== undefined && (dq === 0 && dr === 0 || (dq * AXES[through][1] === dr * AXES[through][0]))) continue;
               addHex(paths.empty, q + dq, r + dr);
             }
+          } else if (waterSet.has(okey(i, j))) {
+            for (const [dq, dr] of [[0, 0], ...OUTER[1]]) if (isWater(q + dq, r + dr)) addHex(paths.wnode, q + dq, r + dr);
           }
           for (let axis = 0; axis < 3; axis++) {
             const road = segment(axis, i, j);
@@ -917,7 +915,7 @@
         if (Math.abs(x - ox) > edgeX) continue; // past the side of the board
         const cell = cellAt(q, r);
         const wet = isWater(q, r);
-        for (const p of [paths[cell ? cell.type : wet ? 'water' : 'land'], !cell && !wet && emptyAt(q, r) ? paths.empty : null]) {
+        for (const p of [paths[cell ? cell.type : wet ? 'water' : 'land'], !cell && !wet && emptyAt(q, r) ? paths.empty : !cell && wet && waterNodeAt(q, r) ? paths.wnode : null]) {
           if (!p) continue;
           p.moveTo(x + cx[0], y + cy[0]);
           for (let i = 1; i < 6; i++) p.lineTo(x + cx[i], y + cy[i]);
@@ -926,17 +924,14 @@
       }
     }
     for (const t in paths) { ctx.fillStyle = COLORS[t]; ctx.fill(paths[t]); }
-    // Shipping lanes: dashed, colored like roads, half in each end's shade. Drawn before the sheen so they tuck under the ports.
+    // Shipping lanes: dashed legs from waypoint to waypoint, in the road shade of the port they lead to;
+    // a leg shared by lanes of different factions is pale. Drawn before the sheen so they tuck under the ports.
     ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.3, size * .45);
     ctx.setLineDash([Math.max(3, size * 1.1), Math.max(2.5, size * .9)]);
-    for (const lane of lanes) {
-      const pts = [[lane.a.i * SPACING, lane.a.j * SPACING], ...lane.path, [lane.b.i * SPACING, lane.b.j * SPACING]];
-      const half = Math.floor(pts.length / 2);
-      for (const [from, to, end] of [[0, half, lane.a], [half, pts.length - 1, lane.b]]) {
-        ctx.beginPath();
-        for (let k = from; k <= to; k++) ctx.lineTo(ox + dx * (pts[k][0] + pts[k][1] / 2), oy + dy * pts[k][1]);
-        ctx.strokeStyle = COLORS['l' + end.owner]; ctx.stroke();
-      }
+    for (const leg of lanes) {
+      ctx.beginPath();
+      for (const [i, j] of [leg.a, leg.b]) ctx.lineTo(ox + dx * SPACING * (i + j / 2), oy + dy * SPACING * j);
+      ctx.strokeStyle = leg.owners.size === 1 ? COLORS['l' + [...leg.owners][0]] : '#e3edf7'; ctx.stroke();
     }
     ctx.setLineDash([]);
     // Bigger settlements get a sheen: cities a soft one, metros a strong one, capitals the strongest.
