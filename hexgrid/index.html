@@ -66,6 +66,12 @@
   #roll { flex: none; height: 38px; padding: 0 14px; margin-left: 4px; font: 600 14px ui-monospace, Menlo, monospace; background: rgba(140,196,255,.16); color: #dbe9fb;
     border: 1px solid rgba(140,196,255,.55); border-radius: 9px; cursor: pointer; touch-action: manipulation; }
   #diceSum { font-size: 14px; min-width: 2ch; }
+  #earn { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; display: none; pointer-events: none; box-sizing: border-box; min-width: 230px; max-width: 92vw;
+    padding: 14px 16px; background: rgba(17,19,23,.94); border: 1px solid rgba(255,255,255,.3); border-radius: 12px; color: #e8edf5; font: 14px/1.5 ui-monospace, Menlo, monospace; box-shadow: 0 8px 30px rgba(0,0,0,.6); }
+  #earn h4 { margin: 0 0 8px; font-size: 16px; }
+  #earn .fr { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  #earn .fr b { flex: none; width: 64px; }
+  #earn .fr span.got { display: inline-block; margin-right: 10px; white-space: nowrap; }
   /* settings sits below the header and is see-through, so the board and overview show the effect of each change */
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -103,6 +109,7 @@
 </div>
 <div id="dice"><svg id="die0"></svg><svg id="die1"></svg><svg id="die2"></svg><button id="roll">Roll</button><span id="diceSum"></span></div>
 </div></div>
+<div id="earn" role="status"></div>
 <div class="sheet" id="detail"><header><h3 id="detailTitle"></h3><button class="x" aria-label="Close">&times;</button></header>
 <div class="body"><div id="detailSub"></div><div id="detailRes"></div><div id="tris"></div></div></div>
 <div class="sheet" id="settings"><header><h3>Settings</h3><button class="x" aria-label="Close">&times;</button></header>
@@ -464,6 +471,9 @@
   // A node's resource, or -1 for none. Fixed for the map, whoever holds the node; raising the Resources setting
   // only ever adds resources, it never moves them.
   const resourceOf = (i, j) => hash(i, j, 71) < RES ? hashRaw(i, j, 70) % RESOURCES.length : -1;
+  // Each resource node has a number from 3 to 18. When the three dice add up to it, the node produces.
+  const numberOf = (i, j) => 3 + hashRaw(i, j, 72) % 16;
+  let rolled = 0; // the current roll's total, 0 before the first roll
   const resName = (k) => k < 0 ? 'nothing' : RESOURCES[k];
   const resSw = (k) => `<span class="sw" style="background:${k < 0 ? 'transparent' : COLORS['r' + k]}"></span>`;
 
@@ -603,7 +613,7 @@
         : `road, circle ${cell.a.join(',')} to ${cell.b.join(',')}`;
       const sw = c => `<span class="sw" style="background:${c}"></span>`;
       info.innerHTML = `<div>q ${hex.q}, r ${hex.r}</div><div>${sw(cell && cell.circle ? COLORS['c' + cell.owner] : COLORS[type])}${what}</div>`
-        + (type === 'empty' ? `<div>${resSw(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}resource: ${resName(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}</div>` : '');
+        + (type === 'empty' ? `<div>${resSw(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}resource: ${resName(resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)))}${resourceOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING)) < 0 ? '' : ', roll ' + numberOf(Math.round(hex.q / SPACING), Math.round(hex.r / SPACING))}</div>` : '');
       info.style.display = cell && cell.circle ? 'none' : 'block';
       if (cell && cell.circle) showDetail(cell); else closeSheet(detail);
     } else {
@@ -648,7 +658,7 @@
     if (s.tier) { nm.id = 'detailName'; nm.title = 'Click twice to rename'; nm.textContent = nameOf(s); } else nm.textContent = nameOf(s);
     title.appendChild(nm);
     document.getElementById('detailSub').innerHTML = `<span class="sw" style="background:${COLORS['c' + cell.owner]}"></span>${FACTIONS[cell.owner]} ${TIER_NAMES[cell.tier]} <span class="dim">at ${s.i},${s.j}</span>`;
-    document.getElementById('detailRes').innerHTML = `${resSw(cell.resource)}produces: ${resName(cell.resource)}`;
+    document.getElementById('detailRes').innerHTML = `${resSw(cell.resource)}produces: ${resName(cell.resource)}` + (cell.resource < 0 ? '' : ` on a roll of ${numberOf(cell.site[0], cell.site[1])}`);
     const box = document.getElementById('tris'), set = biasOf(s);
     box.textContent = '';
     for (const n of biasLevels(cell.tier)) box.appendChild(triangle(BIAS[n], set[n], BIAS_COLORS[n]));
@@ -1017,6 +1027,24 @@
         ctx.fill(p);
       }
     }
+    // Resource numbers on the center hexes once there is room, and a white ring on every node the current roll hit.
+    for (const [i, j] of nodeList) {
+      if (resourceOf(i, j) < 0) continue;
+      const x = ox + sx * (i + j / 2), y = oy + sy * j;
+      if (x < -40 || x > w + 40 || y < -40 || y > h + 40) continue;
+      const k = okey(i, j), settled = owners.has(k), num = numberOf(i, j);
+      if (!settled && usedThrough.has(k)) continue; // a road runs over this one
+      if (num === rolled) {
+        ctx.beginPath(); ctx.arc(x, y, (settled ? 1.5 * (1 + tierOf(i, j)) + 1 : 2.4) * size + 2, 0, 2 * Math.PI);
+        ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      }
+      if (size >= 5) {
+        ctx.font = `700 ${Math.max(7, Math.round(size * (num > 9 ? .95 : 1.1)))}px ui-monospace, Menlo, monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = [3, 4, 5].includes(resourceOf(i, j)) ? '#fff' : '#10141a';
+        ctx.fillText(num, x, y + size * .06);
+      }
+    }
     // Names under the settlements. Capitals and metros always; cities and villages as you zoom in.
     // Bigger places are placed first and a name that would run into one already placed is left out.
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
@@ -1151,10 +1179,29 @@
       }
       const settled = ticks >= 15;
       showDice(show, settled);
-      if (settled) clearInterval(rolling);
+      if (settled) { clearInterval(rolling); produce(dice[0] + dice[1] + dice[2]); }
     }, 70);
   }
-  function clearDice() { clearInterval(rolling); for (let n = 0; n < 3; n++) document.getElementById('die' + n).classList.remove('rolling', 'land'); dice.fill(0); showDice(dice, true); }
+  // What the roll produced: every settlement on a resource node whose number matches earns its faction one of that resource.
+  // The result shows in a small popup that fades out over 2.42 seconds.
+  const earnBox = document.getElementById('earn');
+  function produce(total) {
+    rolled = total;
+    const got = []; for (let f = 0; f <= NF; f++) got.push(RESOURCES.map(() => 0));
+    for (const s of siteList) { const k = resourceOf(s.i, s.j); if (s.owner && k >= 0 && numberOf(s.i, s.j) === total) got[s.owner][k]++; }
+    let html = `<h4>Rolled ${total}</h4>`;
+    for (let f = 1; f <= NF; f++) {
+      const items = got[f].map((n, k) => n ? `<span class="got">${resSw(k)}${n} ${RESOURCES[k]}</span>` : '').join('');
+      html += `<div class="fr"><b style="color:${COLORS['c' + f]}">${FACTIONS[f]}</b><div>${items || '<span class="dim">nothing</span>'}</div></div>`;
+    }
+    earnBox.innerHTML = html;
+    earnBox.style.transition = 'none'; earnBox.style.opacity = 1; earnBox.style.display = 'block';
+    void earnBox.offsetWidth; // start the fade from fully shown
+    earnBox.style.transition = 'opacity 2.42s ease-in'; earnBox.style.opacity = 0;
+    requestDraw();
+  }
+  earnBox.addEventListener('transitionend', () => { if (earnBox.style.opacity === '0') earnBox.style.display = 'none'; });
+  function clearDice() { rolled = 0; earnBox.style.display = 'none'; clearInterval(rolling); for (let n = 0; n < 3; n++) document.getElementById('die' + n).classList.remove('rolling', 'land'); dice.fill(0); showDice(dice, true); }
   document.getElementById('roll').addEventListener('click', rollDice);
   clearDice();
   factionsSel.addEventListener('change', applySettings);
