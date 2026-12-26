@@ -806,43 +806,13 @@
   let rollPaid = false;           // its own roll paid it something, so it gets no harvest this turn
   let turnNo = 1;                 // turns taken since the game began, the set-up's included
   let trading = false, tradeGive = null; // the bank's panel is open in the header; what is being given, as [group, slot]
-  let free = 0;                   // free cities still to pick this turn: in a game's first round each faction makes two of its villages cities
-  // The opening of a game: every faction gets START_VILLAGES villages on tile corners, no two next to each other and
-  // none next to anyone else's. No capital, no roads, nobody neutral. The deal is made fair by trying many sets of
-  // corners for each faction and keeping the best: first the set whose tiles cover most of the resources the first
-  // builds are made of, then the one whose tiles pay closest to the same amount per roll as everybody else's.
-  const START_RES = [5, 6, 0, 3, 1]; // wood, clay, crops, livestock, minerals
-  const START_VILLAGES = 3, FREE_CITIES = 1;
-  const dealPay = (i, j) => resTiles(i, j).reduce((t, [ti, tj]) => t + chanceOf(ti, tj), 0); // resources per roll for a village there
-  function dealStart() {
-    const cand = cornerList.filter(([i, j]) => resTiles(i, j).length), shut = new Set();
-    const target = START_VILLAGES * 2.5 / (5 * DICE + 1); // each village on two or three tiles, each paying on an average number
-    const take = (f, [i, j]) => {
-      shut.add(okey(i, j)); for (const [ci, cj] of nextCorners(i, j)) shut.add(okey(ci, cj));
-      owners.set(okey(i, j), f);
-      siteList.push({ i, j, x: SQRT3 * SPACING * (i + j / 2), y: 1.5 * SPACING * j, owner: f, reach: 0, seat: 0, tier: 0 });
-    };
-    for (let f = 1; f <= NF; f++) {
-      let bestPick = null, bestScore = -Infinity;
-      for (let n = 0; n < 1500 && cand.length; n++) {
-        const pick = [];
-        for (let m = 0; m < START_VILLAGES; m++) {
-          const c = cand[hashRaw(n * START_VILLAGES + m, f * 7919 + deal, 540) % cand.length];
-          if (shut.has(okey(c[0], c[1])) || pick.some(q => dist(q[0], q[1], c[0], c[1]) < 2)) break;
-          pick.push(c);
-        }
-        if (pick.length < START_VILLAGES) continue;
-        const kinds = new Set(pick.flatMap(([i, j]) => resTiles(i, j).map(([ti, tj]) => resourceOf(ti, tj))));
-        const pay = pick.reduce((t, c) => t + dealPay(c[0], c[1]), 0);
-        const score = START_RES.filter(k => kinds.has(k)).length - 3 * Math.abs(pay - target) / target;
-        if (score > bestScore) { bestScore = score; bestPick = pick; }
-      }
-      if (bestPick) { for (const c of bestPick) take(f, c); continue; }
-      // a board too small or too bare for a full set: whatever corners are left, as many as there are
-      let got = 0;
-      for (const c of cand) { if (got >= START_VILLAGES) break; if (!shut.has(okey(c[0], c[1]))) { take(f, c); got++; } }
-    }
-  }
+  let free = 0;                   // set-up picks still to come, over all factions: nothing else happens until it is 0
+  // The opening of a game: the board is empty. The factions place their own first settlements in a snake draft: a
+  // village each from the first faction to the last, a second village each from the last back to the first, then a
+  // city each from the first to the last. free counts the picks still to come, so who picks and what follow from it.
+  const draftLap = () => Math.floor((3 * NF - free) / NF);          // 0 and 1: villages, 2: cities
+  const draftWho = () => { const n = (3 * NF - free) % NF; return draftLap() === 1 ? NF - n : n + 1; };
+  const draftSpots = () => cornerList.filter(([i, j]) => openCorner(i, j)).map(a => ({ a, tier: draftLap() === 2 ? 1 : 0 }));
 
   const segment = (axis, i, j) => segs.get(skey(axis, i, j)) || null;
   // Same circles every time; who owns them and where the roads run follow the two settings.
@@ -850,8 +820,7 @@
     siteList.length = 0; owners.clear(); segs.clear(); degree.clear(); roadTotal = 0;
     builtRoads.length = 0; placing = null; spots = [];
     buildTerrain(); topUpResources();
-    dealStart(); tiers.clear(); capitalList.length = 0;
-    for (const t of siteList) raise(t.i * SPACING, t.j * SPACING, 2);
+    tiers.clear(); capitalList.length = 0;
     topUpResources(true); // two open tiles of every resource for each faction, counted now that the settlements are down
     buildLanes();
     renderTerrain();
@@ -1336,7 +1305,7 @@
         ${stand}
         <p><b>To win: ${WIN} points.</b> The game ends at the end of the round in which a faction reaches ${WIN}, so everyone has had the same number of turns, and the highest score wins. The target is in the gold box beside the scores in the header, and can be changed under Win at in Settings.</p></div>
       <h4>The set-up (round 1)</h4>
-      <p>Each faction starts with three villages, each on a corner where up to three tiles meet. Between them they touch as many of wood, clay, crops, livestock and minerals as the board allows. On your set-up turn, tap one of your villages to make it a city for free. You then get one payout from every tile your settlements touch.</p>
+      <p>The board starts empty. The factions place their own first settlements, for free, on any marked corner: a village each, from the first faction to the last; a second village each, from the last back to the first; then a city each, from the first to the last. No two settlements may stand on neighbouring corners. When your city is down you get one payout from every tile your settlements touch. The first faction then takes the first normal turn.</p>
       <h4>Your turn, from round 2</h4>
       <ol>
         <li><b>A worker arrives</b> if you have a city. Every build needs workers.</li>
@@ -1597,7 +1566,7 @@
       }
     }
     // The roll each node pays on, and a white ring on every node the current roll hit. What it gives is the texture
-    // of the ground around it. Once there is room the number goes on a pale disc on the node's middle, always dark on light.
+    // of the ground around it. The number goes on a pale disc on the node's middle at every zoom, always dark on light.
     for (const [i, j] of nodeList) {
       const res = resourceOf(i, j), bare = res < 0;
       if (bare && !(tierOf(i, j) && ownerOf(i, j))) continue;
@@ -1608,12 +1577,11 @@
         ctx.beginPath(); ctx.arc(x, y, (settled ? 1.5 * (1 + tierOf(i, j)) + 1 : 2.4) * size + 2, 0, 2 * Math.PI);
         ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
       }
-      const numbered = size >= 5;
-      if (numbered) {
-        const R = 1.05 * size, ny = y;
+      {
+        const R = Math.max(7, 1.05 * size), ny = y;
         ctx.beginPath(); ctx.arc(x, ny, R, 0, 2 * Math.PI);
         ctx.fillStyle = '#f1ede0'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(10,12,16,.7)'; ctx.stroke();
-        ctx.font = `700 ${Math.max(7, Math.round(R * (num > 9 ? 1.05 : 1.3)))}px ui-monospace, Menlo, monospace`;
+        ctx.font = `700 ${Math.max(8, Math.round(R * (num > 9 ? 1.15 : 1.4)))}px ui-monospace, Menlo, monospace`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#15181d';
         upright(x, ny, () => ctx.fillText(num, 0, R * .08));
@@ -1681,7 +1649,8 @@
         const x0 = ox + sx * (sp.a[0] + sp.a[1] / 2), y0 = oy + sy * sp.a[1];
         ctx.beginPath();
         if (sp.b) { ctx.moveTo(x0, y0); ctx.lineTo(ox + sx * (sp.b[0] + sp.b[1] / 2), oy + sy * sp.b[1]); }
-        else ctx.arc(x0, y0, Math.max(9, (1.5 * (1 + sp.tier) + 1) * size + 4), 0, 2 * Math.PI);
+        else ctx.arc(x0, y0, free ? Math.max(3, size * .8) : Math.max(9, (1.5 * (1 + sp.tier) + 1) * size + 4), 0, 2 * Math.PI); // a set-up pick can go almost anywhere: small marks
+        if (free) { ctx.fillStyle = COLORS['c' + turn]; ctx.fill(); ctx.lineWidth = Math.max(3, size * .5); ctx.strokeStyle = 'rgba(10,12,16,.8)'; ctx.stroke(); ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke(); continue; }
         ctx.setLineDash([]); ctx.lineWidth = Math.max(6, size * .9); ctx.strokeStyle = 'rgba(10,12,16,.8)'; ctx.stroke();
         if (sp.b) ctx.setLineDash([Math.max(5, size * 1.2), Math.max(6, size * 1.2)]);
         ctx.lineWidth = Math.max(2.5, size * .4); ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -1880,7 +1849,7 @@
     if (sn.water !== shownWater) { water.set(sn.water); shownWater = sn.water; buildLanes(); renderTerrain(); }
     labelOrder = siteList.filter(t => t.tier).sort((a, b) => b.tier - a.tier);
     placing = null; spots = []; trading = false; tradeGive = null; flash = null;
-    if (free && n === snaps.length - 1) { placing = PLACEABLE[2]; spots = spotsFor(placing, turn); } // back to a set-up pick under way
+    if (free && n === snaps.length - 1) { placing = PLACEABLE[draftLap() === 2 ? 2 : 1]; spots = draftSpots(); } // back to a set-up pick under way
     select(null); earnBox.style.display = 'none'; showDice(dice, true);
     renderFactions(); requestDraw();
   }
@@ -1976,7 +1945,7 @@
   function logStart() {
     glog.length = 0; builtRound = [0, 0, 0, 0, 0, 0, 0]; met = newMetrics(); builtTurn = 0;
     snaps = []; viewing = false; snapKey = ''; shownWater = null; grew = false; paidLog.clear();
-    rec = { v: 1, seed, deal, mode: dealMode, set: { board: +boardRange.value, nodes: +nodesRange.value, water: +waterRange.value, islands: +islandsRange.value, resources: +resRange.value,
+    rec = { v: 2, seed, deal, mode: dealMode, set: { board: +boardRange.value, nodes: +nodesRange.value, water: +waterRange.value, islands: +islandsRange.value, resources: +resRange.value,
       factions: NF, win: WIN, neutral: +neutralRange.value, enclave: +enclaveRange.value, prod: byLevel ? 'lvl' : 'cum', dice: DICE }, ev: [], tape: [] };
     L(`Buckandoveriv log. ${dealMode === 'start' ? 'New game' : 'Populated board, not a new game'}: board ${BW} (${Math.round(BW / SQRT3)} hexes across), ${NF} factions, ${DICE} dice, water ${WATER}%, islands ${ISLANDS}%, resources ${RES}%.`);
     L('Resource shares: ' + RESOURCES.map((n, k) => `${n} ${RES_SHARE[k]}`).join(', ') + `. Land nodes: ${nodeList.length}, with a resource: ${nodeList.filter(([i, j]) => resourceOf(i, j) >= 0).length}.`);
@@ -1984,7 +1953,7 @@
     L('Costs: ' + BUILDS.slice(0, 5).map(b => `${b.name} = ${b.cost}`).join(' | '));
     L(`Turn: a faction with a city gets 1 worker and rolls; if its own roll paid it nothing it may harvest one of its own settlements (it pays out its resources as if rolled, no people); it may trade ${BANK} of one resource or commodity to the bank for 1 resource, and builds.`);
     L('Notation: wood@8 is a wood tile that pays on a roll of 8; wood@8+clay@5 is a corner that touches both. Settlements stand on corners and collect from every tile they touch; one tile can pay several factions.');
-    if (dealMode === 'start') for (let f = 1; f <= NF; f++) L(`Deal ${FACTIONS[f]}: ` + siteList.filter(s => s.owner === f).map(s => nodeText(s.i, s.j)).join(', '));
+    if (dealMode === 'start') L('Set-up: the board starts empty. Each faction places a village, in order; then a second village, in reverse order; then a city, in order. Each gets its starting payout when its city is down.');
   }
   // What a faction starts with, once its two cities are placed: one payout from every settlement it has, by the
   // usual rules, as if each one's number had just come up. So a village gives one resource and a city two things
@@ -2051,7 +2020,7 @@
     const waits = ev && fs.map(f => BUILDS.map(b => (b.kind === 'village' && !tally[f - 1][0]) || (b.kind === 'city' && !tally[f - 1][1]) ? Infinity
       : b.need.reduce((t, [grp, k, n]) => { const short = n - stock[f][grp][k]; return short <= 0 ? t : Math.max(t, ev[f][grp][k] > 0 ? short / ev[f][grp][k] : Infinity); }, 0)));
     const wait = (t) => t === 0 ? 'now' : !isFinite(t) ? '&ndash;' : t < 9.95 ? t.toFixed(1) : t < 99.5 ? Math.round(t) : '99+';
-    let html = `<div id="turnHead"><div class="r1"><span>Round ${round} &middot; <b style="color:${col}">${FACTIONS[turn]}</b> ${over && !viewing ? '&middot; game over' : hasRolled ? 'rolled ' + rolled : free ? 'places cities' : 'to roll'}</span><span class="dim">${free || (over && !viewing) ? '' : 'space: ' + (hasRolled ? 'done' : 'roll')}</span></div>`
+    let html = `<div id="turnHead"><div class="r1"><span>Round ${round} &middot; <b style="color:${col}">${FACTIONS[turn]}</b> ${over && !viewing ? '&middot; game over' : hasRolled ? 'rolled ' + rolled : free ? 'places a ' + (draftLap() === 2 ? 'city' : 'village') : 'to roll'}</span><span class="dim">${free || (over && !viewing) ? '' : 'space: ' + (hasRolled ? 'done' : 'roll')}</span></div>`
       + `<div class="r2"><span class="seg" role="group" aria-label="Numbers shown">`
       + `<button data-show="held" aria-pressed="${!ev}" title="What each faction holds now">Totals</button><button data-show="ev" aria-pressed="${!!ev}" title="What one roll brings each faction on average">Expected</button></span>`
       + `<span class="seg" role="group" aria-label="Panel view">`
@@ -2236,8 +2205,44 @@
     }
     return best && bd <= Math.max(22, size * (best.b ? 2 : 1.5 * (1 + best.tier) + 2)) ? best : null;
   }
+  function growTo(s, tier) {
+    s.tier = tier; tiers.set(okey(s.i, s.j), s.tier); grew = true;
+    if (s.tier === 3) capitalList.push(s);
+    raise(s.i * SPACING, s.j * SPACING, s.tier + 2); // room for the bigger place
+    if (!s.name) { // a new city gets a name nobody else has
+      const used = new Set(siteList.map(t => t.name)), h = hashRaw(s.i, s.j, 93);
+      for (let t = 0; t < NAMES.length * PREFIX.length && !s.name; t++) {
+        const name = PREFIX[Math.floor(t / NAMES.length)] + NAMES[(h + t) % NAMES.length];
+        if (!used.has(name)) s.name = name;
+      }
+    }
+    labelOrder = siteList.filter(t => t.tier).sort((x, y) => y.tier - x.tier);
+    buildLanes(); renderTerrain(); // it may now be a port, and the coast may have moved
+  }
+  // A set-up pick: a village or a city straight onto any open corner, for nothing. The pick after it is the next
+  // faction's; a faction's starting payout comes with its city, and the first normal turn follows the last city.
+  function draftPlace(sp) {
+    const f = turn, city = draftLap() === 2, [i, j] = sp.a;
+    if (!openCorner(i, j)) return;
+    ev(city ? 'c' : 'v', i, j);
+    const s = { i, j, x: SQRT3 * SPACING * (i + j / 2), y: 1.5 * SPACING * j, owner: f, reach: 0, seat: 0, tier: 0, name: '' };
+    siteList.push(s); owners.set(okey(i, j), f); siteAt.set(okey(i, j), s);
+    if (city) growTo(s, 1); else { raise(i * SPACING, j * SPACING, 2); grew = true; buildLanes(); renderTerrain(); }
+    L(`R${round} ${FACTIONS[f]} set-up: ${city ? `city on ${nodeText(i, j)} (${s.name})` : `village on ${nodeText(i, j)}`}`);
+    free--;
+    if (city) startingStock(f);
+    draftNext();
+  }
+  function draftNext() {
+    placing = null; spots = [];
+    if (free) { turn = draftWho(); placing = PLACEABLE[draftLap() === 2 ? 2 : 1]; spots = draftSpots(); }
+    if (!free || !spots.length) { free = 0; turn = NF; passTurn(); return; } // the set-up is over: round 2, first faction
+    turnNo++;
+    renderFactions(); requestDraw();
+  }
   function place(sp) {
     const b = placing, f = turn;
+    if (free) { draftPlace(sp); return; }
     if (b === HARVEST) { harvest(sp.s); return; }
     if (b.name !== 'Road' && !resTiles(sp.a[0], sp.a[1]).length) return; // nothing is ever settled or grown where there is no resource
     let did;
@@ -2254,26 +2259,12 @@
       did = `village on ${nodeText(i, j)}`;
     } else {
       const s = sp.s;
-      s.tier = sp.tier; tiers.set(okey(s.i, s.j), s.tier); grew = true;
-      if (s.tier === 3) capitalList.push(s);
-      raise(s.i * SPACING, s.j * SPACING, s.tier + 2); // room for the bigger place
-      if (!s.name) { // a new city gets a name nobody else has
-        const used = new Set(siteList.map(t => t.name)), h = hashRaw(s.i, s.j, 93);
-        for (let t = 0; t < NAMES.length * PREFIX.length && !s.name; t++) {
-          const name = PREFIX[Math.floor(t / NAMES.length)] + NAMES[(h + t) % NAMES.length];
-          if (!used.has(name)) s.name = name;
-        }
-      }
-      labelOrder = siteList.filter(t => t.tier).sort((x, y) => y.tier - x.tier);
-      buildLanes(); renderTerrain(); // it may now be a port, and the coast may have moved
+      growTo(s, sp.tier);
       did = `${TIER_NAMES[s.tier]} on ${nodeText(s.i, s.j)} (${s.name})`;
     }
-    L(`R${round} ${FACTIONS[f]} ${free ? 'set-up' : 'builds'}: ${did}`); if (!free) { builtRound[f]++; builtTurn++; const n = PLACEABLE.indexOf(b); met.f[f].builds[n]++; if (!met.f[f].first[n]) met.f[f].first[n] = round; }
+    L(`R${round} ${FACTIONS[f]} builds: ${did}`); { builtRound[f]++; builtTurn++; const n = PLACEABLE.indexOf(b); met.f[f].builds[n]++; if (!met.f[f].first[n]) met.f[f].first[n] = round; }
     placing = null; spots = [];
-    if (free) { // a set-up pick: on to the next one, or to the next faction after the last
-      if (--free) { placing = PLACEABLE[2]; spots = spotsFor(placing, f); }
-      if (!free || !spots.length) { free = 0; startingStock(f); passTurn(); return; }
-    } else for (const [grp, k, n] of b.need) stock[f][grp][k] -= n;
+    for (const [grp, k, n] of b.need) stock[f][grp][k] -= n;
     renderFactions(); requestDraw();
   }
   function renderBuild() {
@@ -2285,7 +2276,7 @@
     }
     buildEl.style.display = (hasRolled || free) && !watch && !viewing ? 'flex' : 'none';
     buildEl.style.setProperty('--fc', COLORS['c' + turn]);
-    if (free) buildEl.innerHTML = `<span class="free"><b>${FACTIONS[turn]}</b>${free > 1 ? `tap ${free} of your villages to make them cities` : 'tap one of your villages to make it a city'}</span>`;
+    if (free) buildEl.innerHTML = `<span class="free"><b>${FACTIONS[turn]}</b>tap a marked corner to place your ${['first village', 'second village', 'city'][draftLap()]}</span>`;
     else if (hasRolled && !watch) {
       buildEl.style.setProperty('--fc', COLORS['c' + turn]);
       const swOf = (grp, k) => grp === 'res' ? resSw(k) : grp === 'com' ? comSw(k) : `<span class="sw" style="border-radius:50%;background:${BIAS_COLORS[1 + Math.floor(k / 3)]}"></span>`;
@@ -2337,7 +2328,7 @@
     select(null); renderBuild(); requestDraw();
   });
   // Watch: a built-in player that takes every faction's turns, one action at a time, so a game can be watched and the
-  // rules tuned. It is a fixed set of habits, not a search: in the set-up it makes cities of its two best villages;
+  // rules tuned. It is a fixed set of habits, not a search: in the set-up it takes the corner that pays best, counting what it lacks double and minerals most for its city;
   // on a turn it rolls, then builds the biggest thing it can pay for (metro, city, village, then road), again and
   // again, then passes. It lays a road only towards the nearest unsettled resource, and keeps wood back for a village
   // when it has somewhere to put one. Each action is ringed on the board, named under the header, and logged.
@@ -2363,6 +2354,12 @@
   function growth(s, f) {
     const coinless = !siteList.some(t => t.owner === f && t.tier > 0 && resTiles(t.i, t.j).some(([ti, tj]) => resourceOf(ti, tj) === 1));
     return .01 + resTiles(s.i, s.j).reduce((t, [ti, tj]) => { const k = resourceOf(ti, tj); return t + chanceOf(ti, tj) * (k in COMMODITY ? 2 : 1) * (k === 1 && coinless ? 4 : 1); }, 0);
+  }
+  // how much it wants a corner for its set-up city: as worth, but a commodity counts for more and minerals most of
+  // all, since every later city costs coin and coin comes only from a city on minerals
+  function cityWorth(i, j, f) {
+    const have = new Set(siteList.filter(s => s.owner === f).flatMap(s => resTiles(s.i, s.j).map(([ti, tj]) => resourceOf(ti, tj))));
+    return .01 + resTiles(i, j).reduce((t, [ti, tj]) => { const k = resourceOf(ti, tj); return t + chanceOf(ti, tj) * (k === 1 ? 8 : (have.has(k) ? 1 : 2) * (k in COMMODITY ? 1.5 : 1)); }, 0);
   }
   const best = (list, score) => list.reduce((top, x) => { const v = score(x); return !top || v > top[1] ? [x, v] : top; }, null)[0];
   // road steps from every node to the nearest unsettled resource node, over steps a road could still be laid on
@@ -2426,9 +2423,8 @@
     if (dealMode !== 'start') { document.getElementById('newGame').click(); return; }
     const f = turn;
     if (free) {
-      const sp = best(spotsFor(PLACEABLE[2], f), x => growth(x.s, f));
-      placing = PLACEABLE[2];
-      say(`makes its ${resAt(sp.a[0], sp.a[1])} village a city`, sp.a);
+      const city = draftLap() === 2, sp = best(draftSpots(), x => (city ? cityWorth : worth)(x.a[0], x.a[1], f));
+      say(`places a ${city ? 'city' : 'village'} on ${resAt(sp.a[0], sp.a[1])}`, sp.a);
       place(sp);
     } else if (!hasRolled) {
       say('rolls');
@@ -2482,7 +2478,7 @@
     const m = String(text).match(/^REPLAY (\{.*\})\s*$/m);
     if (!m) return 'No REPLAY line in that text: it was copied before logs could be replayed.';
     let r; try { r = JSON.parse(m[1]); } catch (e) { return 'The REPLAY line is damaged.'; }
-    if (r.v !== 1 || !r.set || !Array.isArray(r.ev) || !Array.isArray(r.tape)) return 'That REPLAY line is not one this version reads.';
+    if (r.v !== 2 || !r.set || !Array.isArray(r.ev) || !Array.isArray(r.tape)) return 'That REPLAY line is not one this version reads.';
     stopWatch(); say(''); moves.length = 0;
     const S = r.set;
     boardRange.value = S.board; nodesRange.value = S.nodes; waterRange.value = S.water; islandsRange.value = S.islands; resRange.value = S.resources;
@@ -2501,6 +2497,7 @@
         else if (t === 't') bankTrade(turn, [a, b], c);
         else if (t === 'h') { const x = at(); if (!x) throw new Error('no settlement to harvest'); harvest(x); }
         else if (t === 'v') { placing = PLACEABLE[1]; place({ a: [a, b], tier: 0 }); }
+        else if (t === 'c') { placing = PLACEABLE[2]; place({ a: [a, b], tier: 1 }); }
         else if (t === 'u') { const x = at(); if (!x) throw new Error('no settlement to grow'); placing = PLACEABLE[c + 1]; place({ a: [a, b], tier: c, s: x }); }
         else if (t === 'r') { placing = PLACEABLE[0]; place({ axis: a, from: [b, c], a: [e[4], e[5]], b: [e[6], e[7]] }); }
         else throw new Error('unknown action ' + t);
@@ -2534,11 +2531,11 @@
     renderFactions(); watchTick();
   });
   document.getElementById('watchStep').addEventListener('click', (e) => { e.currentTarget.blur(); stopWatch(); if (placing && !free) { placing = null; spots = []; } botStep(); renderFactions(); });
-  // The first round of a game is the set-up: nobody rolls. Each faction in turn makes two of its villages cities, for
-  // nothing; its villages are marked, and the turn passes on by itself after the second. Rolling starts in round two.
+  // The first round of a game is the set-up: nobody rolls. The factions place two villages and a city each, for
+  // nothing, in a snake draft (see draftWho); every open corner is marked. Rolling starts in round two.
   function startTurn() {
-    free = dealMode === 'start' && round === 1 ? Math.min(FREE_CITIES, siteList.filter(s => s.owner === turn && s.tier === 0).length) : 0;
-    if (free) { placing = PLACEABLE[2]; spots = spotsFor(placing, turn); }
+    free = dealMode === 'start' && round === 1 ? 3 * NF : 0;
+    if (free) { turn = draftWho(); placing = PLACEABLE[1]; spots = draftSpots(); if (!spots.length) free = 0; }
     else if (siteList.some(s => s.owner === turn && s.tier > 0)) { stock[turn].ppl[0]++; met.f[turn].workers++; } // its cities send a worker
   }
   function endTurn() { if (hasRolled && !viewing && !over) { ev('e'); passTurn(); } }
