@@ -276,17 +276,34 @@
     #bar .ib { width: 28px; } #newGame, #replay { padding: 0 6px; } #watch, #watchStep { padding-left: 6px; padding-right: 6px; } #watchSpeed { padding: 0 2px; max-width: 74px; }
     #build button { height: 34px; } #build .free { height: 30px; }
   }
-  /* A phone on its side: the controls stand down the right-hand edge and the board has the rest. */
+  /* A phone on its side: the controls stand down one edge, as wide as the upright strip is tall, and the board has the rest.
+     They stand on the right unless Controls in Settings says left. */
   @media (orientation: landscape) and (max-height: 500px) and (max-width: 1099px) {
-    #bar { top: 0; bottom: 0; left: auto; right: 0; width: 232px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px;
+    #bar { top: 0; bottom: 0; left: auto; right: 0; width: calc(118px + env(safe-area-inset-right)); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px;
+      overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
       padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid rgba(255,255,255,.18); }
+    #bar::-webkit-scrollbar { display: none; }
+    body.ctlLeft #bar { left: 0; right: auto; width: calc(118px + env(safe-area-inset-left)); padding-left: calc(8px + env(safe-area-inset-left)); padding-right: 8px; border-left: 0; border-right: 1px solid rgba(255,255,255,.18); }
     #bar:has(#build.below) { flex-wrap: nowrap; }
-    #ctl { flex: none; } #turnLbl { white-space: normal; }
+    #ctl { flex: none; gap: 4px; }
+    #turnLbl { white-space: normal; font-size: 11px; line-height: 1.4; } #turnLbl .sc { margin-right: 3px; padding: 0 3px; } #turnLbl .goal { margin: 0 4px 0 0; padding: 0 5px; }
+    #time { flex: 1 1 100%; flex-wrap: wrap; height: auto; gap: 3px; } #time input { order: -1; flex: 1 1 100%; height: 20px; } #time button { flex: 1 1 0; height: 24px; }
+    #dice { flex: 1 1 100%; flex-wrap: wrap; } #roll, #done { flex: 1 1 45%; height: 26px; padding: 0; } #diceSum { display: none; }
+    #bar .ib { width: 22px; height: 26px; }
+    #newGame, #replay { flex: 1 1 auto; height: 26px; padding: 0 4px; }
+    #watchCtl { flex: 1 1 100%; flex-wrap: wrap; gap: 4px; }
+    #watchCtl button, #watchCtl select { flex: 1 1 0; height: 26px; padding: 0 2px; border-left-width: 1px; border-radius: 8px; }
+    #watchCtl > :first-child, #watchCtl > :last-child { border-radius: 8px; }
+    #watchCtl #watchSpeed { flex: 1 1 100%; max-width: none; }
     #build.below { margin-top: 0; justify-content: flex-start; }
-    #botSay { left: auto; right: calc(100% + 8px); bottom: 8px; transform: none; max-width: 60vw; }
+    #build.below button { flex: 1 1 100%; flex-flow: row wrap; align-items: center; justify-content: space-between; height: auto; min-height: 26px; padding: 2px 6px; }
+    #build button b { font-size: 12px; } #build .tl { flex: 1 1 100%; }
+    #botSay { position: fixed; left: auto; right: calc(126px + env(safe-area-inset-right)); bottom: 8px; transform: none; max-width: 60vw; }
+    body.ctlLeft #botSay { right: auto; left: calc(126px + env(safe-area-inset-left)); }
     #build .hint { position: static; transform: none; white-space: normal; }
-    #build .free { white-space: normal; height: auto; padding: 5px 8px; line-height: 1.35; }
-    #earn { left: calc((100vw - 232px) / 2); max-width: calc(100vw - 252px); max-height: 96vh; overflow: hidden; }
+    #build .free { display: block; white-space: normal; height: auto; padding: 4px 6px; line-height: 1.35; }
+    #earn { left: calc((100vw - 118px) / 2); max-width: calc(100vw - 138px); max-height: 96vh; overflow: hidden; }
+    body.ctlLeft #earn { left: calc((100vw + 118px) / 2); }
   }
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -355,6 +372,7 @@
 <label class="opt" style="display:none"><span>Enclaves</span><input id="enclave" type="range" min="0" max="50" step="1" value="10"><output id="enclaveOut">10%</output></label>
 <label class="opt"><span>Production</span><select id="prodMode"><option value="cum">Cumulative</option><option value="lvl" selected>By level</option></select></label>
 <label class="opt"><span>Dice</span><select id="diceMode"><option value="2" selected>2 dice</option><option value="3">3 dice</option></select></label>
+<label class="opt" title="Which edge the controls stand on when a phone is on its side."><span>Controls</span><select id="ctlSide"><option value="right" selected>Right in landscape</option><option value="left">Left in landscape</option></select></label>
 <div id="appBtns"><button id="installBtn">Install app</button><button id="refreshBtn">Hard refresh</button><button id="copyLog" title="Copy the whole game log, to paste elsewhere">Copy log</button></div>
 <div id="appMsg"></div>
 </div></div>
@@ -1215,6 +1233,16 @@
   }
   document.getElementById('openSettings').addEventListener('click', () => { settings.style.top = topOff + 'px'; openSheet(settings); });
   document.getElementById('openList').addEventListener('click', showList);
+  { // which edge the controls stand on when a phone is on its side; kept between visits
+    const ctlSide = document.getElementById('ctlSide');
+    try { if (localStorage.getItem('ctlSide') === 'left') ctlSide.value = 'left'; } catch (e) {}
+    document.body.classList.toggle('ctlLeft', ctlSide.value === 'left');
+    ctlSide.addEventListener('change', () => {
+      document.body.classList.toggle('ctlLeft', ctlSide.value === 'left');
+      try { localStorage.setItem('ctlSide', ctlSide.value); } catch (e) {}
+      resize(); syncSlider(); requestDraw();
+    });
+  }
   document.getElementById('prodMode').addEventListener('change', (e) => { byLevel = e.target.value === 'lvl'; });
   // Two dice or three. Every node's number changes with it, so the game starts over on the same board.
   document.getElementById('diceMode').addEventListener('change', (e) => {
@@ -1327,21 +1355,23 @@
     const side = sideBar.matches && !wide.matches; // a phone on its side: the controls stand down the right-hand edge
     botOff = side ? 0 : bar.offsetHeight;
     leftEl.style.top = rightEl.style.top = '0px'; leftEl.style.bottom = rightEl.style.bottom = botOff + 'px';
-    leftOff = wide.matches ? leftEl.offsetWidth : 0;
-    sw = Math.max(50, window.innerWidth - leftOff - (side ? bar.offsetWidth : 0) - (wide.matches ? rightEl.offsetWidth : 0)); sh = Math.max(50, window.innerHeight - botOff);
+    const sideLeft = side && document.body.classList.contains('ctlLeft'); // Controls in Settings: the left edge instead
+    leftOff = wide.matches ? leftEl.offsetWidth : sideLeft ? bar.offsetWidth : 0;
+    sw = Math.max(50, window.innerWidth - leftOff - (side && !sideLeft ? bar.offsetWidth : 0) - (wide.matches ? rightEl.offsetWidth : 0)); sh = Math.max(50, window.innerHeight - botOff);
     canvas.style.top = topOff + 'px'; canvas.style.height = sh + 'px'; canvas.style.left = leftOff + 'px'; canvas.style.width = sw + 'px';
     // the board's long side lies along the screen's; on a phone, which way it was turned says which way the board turns
     const ang = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (window.orientation || 0);
     rot = sw > sh ? (ang === 270 || ang === -90 ? 3 : 1) : 0;
     const nw = rot ? sh : sw, nh = rot ? sw : sh;
-    if (first) {
-      ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
+    const fitted = first || size <= minSize + 1e-6; // showing the whole board: keep showing all of it at the new shape, or it runs off the ends when the phone is turned
+    if (first || fitted) {
+      ox = nw / 2; oy = nh / 2; if (first) size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
     }
     else { ox += (nw - w) / 2; oy += (nh - h) / 2; }
     w = nw; h = nh;
     maxSize = Math.max(10, Math.min(w, h) / 40);
     minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
-    size = first ? minSize : Math.min(maxSize, Math.max(minSize, size));
+    size = fitted ? minSize : Math.min(maxSize, Math.max(minSize, size));
     canvas.width = Math.round(sw * dpr);
     canvas.height = Math.round(sh * dpr);
     draw();
@@ -2234,6 +2264,7 @@
   function layoutBuild() {
     buildEl.classList.remove('below');
     if (buildEl.style.display !== 'flex') return;
+    if (sideBar.matches && !wide.matches) { buildEl.classList.add('below'); buildEl.style.left = buildEl.style.top = ''; return; } // a phone on its side: always under the controls
     const br = bar.getBoundingClientRect(), dr = document.getElementById('dice').getBoundingClientRect(), bw = buildEl.offsetWidth;
     const clear = Math.max(doneBtn.getBoundingClientRect().right, document.getElementById('diceSum').getBoundingClientRect().right) - br.left + 14;
     const left = Math.max(br.width / 2 - bw / 2, clear);
