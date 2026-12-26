@@ -1,4 +1,4 @@
-// Buckandover service worker. Network first, so a new version shows up on the next load;
+// Buckandoveriv service worker. Network first, so a new version shows up on the next load;
 // the cache is only a fallback for when there is no connection.
 const CACHE = 'buckandover-v1';
 self.addEventListener('install', () => self.skipWaiting());

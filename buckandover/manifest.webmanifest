@@ -1,6 +1,6 @@
 {
-  "name": "Buckandover",
-  "short_name": "Buckandover",
+  "name": "Buckandoveriv",
+  "short_name": "Buckandoveriv",
   "description": "A strategy-map sketch: settlements on the corners of hex tiles, roads along their edges, and factions.",
   "start_url": "./",
   "scope": "./",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Buckandover</title>
+<title>Buckandoveriv</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="icons/icon-192.png">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Buckandover">
+<meta name="apple-mobile-web-app-title" content="Buckandoveriv">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPhone Safari otherwise enlarges some blocks of text and not others */
@@ -1932,7 +1932,7 @@
   function logStart() {
     glog.length = 0; builtRound = [0, 0, 0, 0, 0, 0, 0]; met = newMetrics(); builtTurn = 0;
     snaps = []; viewing = false; snapKey = ''; shownWater = null; grew = false; paidLog.clear();
-    L(`Buckandover log. ${dealMode === 'start' ? 'New game' : 'Populated board, not a new game'}: board ${BW} (${Math.round(BW / SQRT3)} hexes across), ${NF} factions, ${DICE} dice, water ${WATER}%, islands ${ISLANDS}%, resources ${RES}%.`);
+    L(`Buckandoveriv log. ${dealMode === 'start' ? 'New game' : 'Populated board, not a new game'}: board ${BW} (${Math.round(BW / SQRT3)} hexes across), ${NF} factions, ${DICE} dice, water ${WATER}%, islands ${ISLANDS}%, resources ${RES}%.`);
     L('Resource shares: ' + RESOURCES.map((n, k) => `${n} ${RES_SHARE[k]}`).join(', ') + `. Land nodes: ${nodeList.length}, with a resource: ${nodeList.filter(([i, j]) => resourceOf(i, j) >= 0).length}.`);
     L(`Winning score: ${WIN}. The game ends at the end of the round in which a faction reaches it; the highest score then wins.`);
     L('Costs: ' + BUILDS.slice(0, 5).map(b => `${b.name} = ${b.cost}`).join(' | '));
