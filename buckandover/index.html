@@ -243,7 +243,7 @@
   #build .tl { white-space: nowrap; color: #aab4c3; padding: 0 2px; }
   #build .won { border-width: 2px; font-weight: 700; background: rgba(255,210,63,.1); }
   #build .free b { color: var(--fc); margin-right: 6px; }
-  @media (max-width: 700px) { #build { gap: 4px; } #build button { padding: 0 7px; } #newGame, #replay { padding: 0 8px; } #build .free { padding: 0 8px; font-size: 11px; } #watch, #watchStep, #watchSpeed { padding-left: 8px; padding-right: 8px; }
+  @media (max-width: 700px), (orientation: landscape) and (max-height: 500px) { #build { gap: 4px; } #build button { padding: 0 7px; } #newGame, #replay { padding: 0 8px; } #build .free { padding: 0 8px; font-size: 11px; } #watch, #watchStep, #watchSpeed { padding-left: 8px; padding-right: 8px; }
     /* a phone has no room for the scores beside the buttons, nor for six builds in a line: both take a line of their own */
     #btns { flex-wrap: wrap; gap: 6px; } #turnLbl { flex-basis: 100%; margin-left: 0; text-align: right; font-size: 14px; white-space: normal; overflow: visible; line-height: 1.9; }
     #build.below { flex-wrap: wrap; height: auto; row-gap: 4px; } }
@@ -266,7 +266,7 @@
   #watchCtl > :first-child { border-radius: 8px 0 0 8px; } #watchCtl > :last-child { border-radius: 0 8px 8px 0; } #watchCtl button { border-radius: 0; }
   #btns, #dice { padding-top: 0; } #dice svg { width: 30px; height: 30px; } #time { margin-top: 0; }
   #ctl { gap: 4px; }
-  @media (max-width: 700px) {
+  @media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
     #zoom { display: none; } /* pinch zooms on a phone */
     #ctl { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
     #btns { display: contents; }
@@ -275,6 +275,18 @@
     #time { order: -1; flex: 1 1 130px; min-width: 0; gap: 3px; height: 30px; } #time input { min-width: 30px; } #time output { display: none; } #time button { height: 26px; padding: 0 5px; min-width: 22px; }
     #bar .ib { width: 28px; } #newGame, #replay { padding: 0 6px; } #watch, #watchStep { padding-left: 6px; padding-right: 6px; } #watchSpeed { padding: 0 2px; max-width: 74px; }
     #build button { height: 34px; } #build .free { height: 30px; }
+  }
+  /* A phone on its side: the controls stand down the right-hand edge and the board has the rest. */
+  @media (orientation: landscape) and (max-height: 500px) and (max-width: 1099px) {
+    #bar { top: 0; bottom: 0; left: auto; right: 0; width: 232px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px;
+      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid rgba(255,255,255,.18); }
+    #bar:has(#build.below) { flex-wrap: nowrap; }
+    #ctl { flex: none; } #turnLbl { white-space: normal; }
+    #build.below { margin-top: 0; justify-content: flex-start; }
+    #botSay { left: auto; right: calc(100% + 8px); bottom: 8px; transform: none; max-width: 60vw; }
+    #build .hint { position: static; transform: none; white-space: normal; }
+    #build .free { white-space: normal; height: auto; padding: 5px 8px; line-height: 1.35; }
+    #earn { left: calc((100vw - 232px) / 2); max-width: calc(100vw - 252px); max-height: 96vh; overflow: hidden; }
   }
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -364,7 +376,9 @@
   // The board is finite, square and the same size on every device, so phone and desktop play the same board.
   // Measured in hex radii, centered on hex 0,0: 555 across is about 320 hexes by 370 rows,
   // which holds about 1,000 circles.
-  let BW = 155, BH = 155;  // the Board slider changes these
+  const ASPECT = 1.5;      // the board is half as tall again as it is wide, the shape of a phone held upright
+  let BOARD = 155;         // the Board slider's value: the side of a square board of the same area
+  let BW = Math.round(BOARD / Math.sqrt(ASPECT)), BH = Math.round(BOARD * Math.sqrt(ASPECT));
   let DENSITY = 30;        // percent of lattice sites that hold a settlement; the Settlements slider changes it. 0 leaves one per faction
   const onBoard = (q, r) => Math.abs(SQRT3 * (q + r / 2)) <= BW / 2 && Math.abs(1.5 * r) <= BH / 2;
 
@@ -396,7 +410,7 @@
     'M11 21Q10.5 12 5 8Q9.5 13 11 21zM12 21Q11.6 9 12.5 3Q13.6 9 12 21zM13 21Q13.5 12 19 9Q14.5 13 13 21zM8 21Q7.6 16 4 14Q6.8 17 8 21zM16 21Q16.4 16 20 14.5Q17.2 17 16 21z',
     'M1 7Q3.75 3 6.5 7T12 7T17.5 7T23 7V9.8Q20.25 13.8 17.5 9.8T12 9.8T6.5 9.8T1 9.8zM1 14Q3.75 10 6.5 14T12 14T17.5 14T23 14V16.8Q20.25 20.8 17.5 16.8T12 16.8T6.5 16.8T1 16.8z',
   ];
-  function resTexture(k) {
+  function resTexture(k, plain) {
     const hex = (rad) => [0, 1, 2, 3, 4, 5].map(n => `${(100 + rad * Math.cos(n * Math.PI / 3)).toFixed(1)},${(100 + rad * Math.sin(n * Math.PI / 3)).toFixed(1)}`).join(' ');
     const icon = (dx, dy, fill, op) => `<path transform="translate(${84.4 + dx} ${36 + dy}) scale(1.3)" d="${TEX_ICON[k]}" fill="${fill}" opacity="${op}"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 200 200"><defs>`
@@ -404,7 +418,7 @@
       + `<polygon points="${hex(97)}" fill="${TEX_BASE[k]}"/><polygon points="${hex(97)}" fill="#0b0d10" opacity=".36"/><polygon points="${hex(97)}" fill="url(#l)"/>` // the color, muted so that settlements and roads are the brightest things on the board
       + `<polygon points="${hex(95.4)}" fill="none" stroke="#07090c" stroke-width="3.4" stroke-linejoin="round"/>`
       + `<polygon points="${hex(92)}" fill="none" stroke="${TEX_LIGHT[k]}" stroke-width="1.2" opacity=".45"/>`
-      + icon(.9, 1.1, '#07090c', .5) + icon(0, 0, TEX_LIGHT[k], 1) + `</svg>`;
+      + (plain ? '' : icon(.9, 1.1, '#07090c', .5) + icon(0, 0, TEX_LIGHT[k], 1)) + `</svg>`;
   }
   RESOURCES.forEach((_, k) => { COLORS['r' + k] = TEX_BASE[k]; }); // the same colors stand for the resources in the panels
   // the mark each size of settlement wears, in a 24 by 24 box: village, city, metro, capital
@@ -419,7 +433,7 @@
       const c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(im, 0, 0, 400, 400); texCan[k] = c;
       if (texCan.filter(Boolean).length === TEX_BASE.length) { renderTerrain(); requestDraw(); }
     };
-    im.src = url;
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(resTexture(k, true)); // without its icon: draw() adds that upright
   });
   const tileOf = (i, j) => waterSet.has(okey(i, j)) ? TILE_SEA : resourceOf(i, j) >= 0 ? resourceOf(i, j) : TILE_BARE;
   const drawPatch = (g, k, x, y, unit) => { if (texCan[k]) g.drawImage(texCan[k], x - PATCH * unit, y - PATCH * unit, 2 * PATCH * unit, 2 * PATCH * unit); };
@@ -481,7 +495,7 @@
     for (let n = 0; n < NM; n++) {
       let best = null, bd = -1;
       for (let c = 0; c < 12; c++) {
-        const x = (unit(n, c, 210) - .5) * BW * .9, y = (unit(n, c, 211) - .5) * BW * .9;
+        const x = (unit(n, c, 210) - .5) * BW * .9, y = (unit(n, c, 211) - .5) * BH * .9;
         let d = masses.length ? Infinity : unit(n, c, 212);
         for (const m of masses) d = Math.min(d, Math.hypot(x - m[0], y - m[1]));
         if (d > bd) { bd = d; best = [x, y]; }
@@ -499,12 +513,12 @@
       for (const m of masses) { const d = Math.hypot(wx - m[0], wy - m[1]); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
       const gap = NM > 1 ? (d2 - d1) / (BW * .1 / Math.sqrt(NM)) : 9;
       hgt[(r + TR) * TW + c + TC] = .6 * vnoise(x / (BW * .3), y / (BW * .3), 200) + .35 * vnoise(x / 45, y / 45, 201) + .15 * vnoise(x / 18, y / 18, 202)
-        - 1.5 * Math.exp(-gap * gap) + (NM === 1 ? .8 * (1 - (x * x + y * y) / (BW * BW / 4)) : 0);
+        - 1.5 * Math.exp(-gap * gap) + (NM === 1 ? .8 * (1 - (x * x / (BW * BW / 4) + y * y / (BH * BH / 4)) / 2) : 0);
     }
     const cut = hgt.slice().sort()[Math.floor(hgt.length * WATER / 100)];
     if (WATER > 0) for (let k = 0; k < hgt.length; k++) if (hgt[k] < cut) water[k] = 1;
     landFrac = 1 - WATER / 100;
-    const n = Math.ceil(BW / SPACING);
+    const n = Math.ceil(Math.max(BW, BH) / SPACING);
     // Every tile with land under its middle is a land tile (a node); the rest are sea. Every other site is a corner.
     nodeSet.clear(); nodeList.length = 0; waterSet.clear(); waterList.length = 0; cornerSet.clear(); cornerList.length = 0;
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
@@ -518,10 +532,10 @@
   }
   // A picture of the terrain, used when zoomed far out and for the overview.
   function renderTerrain() {
-    const ts = Math.min(3, 2400 / (BW + 2)), side = Math.ceil((BW + 2) * ts);
-    terrainImg.width = terrainImg.height = side;
+    const ts = Math.min(3, 2400 / (Math.max(BW, BH) + 2));
+    terrainImg.width = Math.ceil((BW + 2) * ts); terrainImg.height = Math.ceil((BH + 2) * ts);
     const g = terrainImg.getContext('2d');
-    g.fillStyle = COLORS.land; g.fillRect(0, 0, side, side);
+    g.fillStyle = COLORS.land; g.fillRect(0, 0, terrainImg.width, terrainImg.height);
     const cx = [], cy = [];
     for (let k = 0; k < 6; k++) { const a = Math.PI / 180 * (60 * k - 30); cx.push(ts * 1.06 * Math.cos(a)); cy.push(ts * 1.06 * Math.sin(a)); }
     g.fillStyle = COLORS.water;
@@ -833,6 +847,29 @@
   const bar = document.getElementById('bar');
   let topOff = 0;         // where the board canvas starts: the top of the screen, since the controls sit along the bottom
   let botOff = 0;         // height of the strip of controls under the board
+  // The board keeps its place on the device. Held upright the board stands tall; turned on its side the board is drawn
+  // turned with it, so the same tile stays under the same thumb and only the numbers, marks and words turn to stay
+  // upright. Everything is worked out in board space, as if upright: w and h are the view in that space, sw and sh the
+  // canvas as it lies on the screen. rot is 0 upright, 1 with the device's top to the left, 3 with it to the right.
+  let rot = 0, sw = 0, sh = 0;
+  const toScreen = (x, y) => rot === 1 ? [y, w - x] : rot === 3 ? [h - y, x] : [x, y];
+  const toBoard = (X, Y) => rot === 1 ? [w - Y, X] : rot === 3 ? [Y, h - X] : [X, Y];
+  const bx = (e) => toBoard(e.clientX - leftOff, e.clientY - topOff)[0], by = (e) => toBoard(e.clientX - leftOff, e.clientY - topOff)[1];
+  function boardTransform() {
+    const d = window.devicePixelRatio || 1;
+    if (rot === 1) ctx.setTransform(0, -d, d, 0, 0, w * d); else if (rot === 3) ctx.setTransform(0, d, -d, 0, h * d, 0); else ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  // draw something the right way up on the screen, about a point on the board
+  function upright(x, y, fn) { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot === 1 ? Math.PI / 2 : -Math.PI / 2); fn(); ctx.restore(); }
+  // a tile's icon, above its middle as the screen lies; the tile pictures stamped on the board carry none, since they turn with it
+  const iconPaths = [];
+  function tileIcon(k, x, y) {
+    const pth = iconPaths[k] || (iconPaths[k] = new Path2D(TEX_ICON[k])), u = PATCH * size / 100; // one unit of the tile picture, in pixels
+    upright(x, y, () => { ctx.translate(-15.6 * u, -64 * u); ctx.scale(1.3 * u, 1.3 * u);
+      ctx.globalAlpha = .5; ctx.fillStyle = '#07090c'; ctx.translate(.7, .85); ctx.fill(pth); ctx.translate(-.7, -.85);
+      ctx.globalAlpha = 1; ctx.fillStyle = TEX_LIGHT[k]; ctx.fill(pth); });
+  }
+  const sideBar = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (max-width: 1099px)'); // a phone on its side
   let leftOff = 0;        // width of the left panel; the board canvas starts to the right of it
   const leftEl = document.getElementById('left'), rightEl = document.getElementById('right');
   const wide = window.matchMedia('(min-width: 1100px)'); // desktop: side panels showing
@@ -935,10 +972,10 @@
   // beside its tile, on whichever side has room, and kept on the screen
   function placePop() {
     if (!selected || pop.style.display !== 'block') return;
-    const x = ox + SQRT3 * size * (selected.q + selected.r / 2), y = oy + 1.5 * size * selected.r, bw = pop.offsetWidth, bh = pop.offsetHeight, off = SPACING * size * .9 + 8;
-    let left = x + off + bw <= w - 6 ? x + off : x - off - bw >= 6 ? x - off - bw : Math.min(Math.max(x - bw / 2, 6), w - bw - 6);
-    let top = Math.min(Math.max(y - bh / 2, 6), h - bh - 6);
-    if (left > x - off - bw && left < x + off && h - (y + off) >= bh + 6) top = y + off; // no room either side: under the tile if it fits
+    const [x, y] = toScreen(ox + SQRT3 * size * (selected.q + selected.r / 2), oy + 1.5 * size * selected.r), bw = pop.offsetWidth, bh = pop.offsetHeight, off = SPACING * size * .9 + 8;
+    let left = x + off + bw <= sw - 6 ? x + off : x - off - bw >= 6 ? x - off - bw : Math.min(Math.max(x - bw / 2, 6), sw - bw - 6);
+    let top = Math.min(Math.max(y - bh / 2, 6), sh - bh - 6);
+    if (left > x - off - bw && left < x + off && sh - (y + off) >= bh + 6) top = y + off; // no room either side: under the tile if it fits
     pop.style.transform = `translate(${Math.round(left + leftOff)}px, ${Math.round(top + topOff)}px)`;
   }
   pop.addEventListener('click', (e) => {
@@ -1010,7 +1047,7 @@
       tip.style.display = 'block';
     }
     const bw = tip.offsetWidth, bh = tip.offsetHeight;
-    const left = Math.min(Math.max(px + 16, 6), w - bw - 6), top = py + 20 + bh > h - 6 ? py - bh - 12 : py + 20;
+    const [qx, qy] = toScreen(px, py), left = Math.min(Math.max(qx + 16, 6), sw - bw - 6), top = qy + 20 + bh > sh - 6 ? qy - bh - 12 : qy + 20;
     tip.style.transform = `translate(${Math.round(left + leftOff)}px, ${Math.round(top + topOff)}px)`;
   }
   // Rename: two clicks (or taps) on the name within half a second turn it into a text box.
@@ -1276,9 +1313,9 @@
   // Keep the popup pinned to its hex: above it, or below when there is no room.
   function placeInfo() {
     if (!selected) return;
-    const x = ox + SQRT3 * size * (selected.q + selected.r / 2), y = oy + 1.5 * size * selected.r;
+    const [x, y] = toScreen(ox + SQRT3 * size * (selected.q + selected.r / 2), oy + 1.5 * size * selected.r);
     const bw = info.offsetWidth, bh = info.offsetHeight;
-    const left = Math.min(Math.max(x - bw / 2, 6), w - bw - 6);
+    const left = Math.min(Math.max(x - bw / 2, 6), sw - bw - 6);
     const top = y - size - bh - 8 >= 6 ? y - size - bh - 8 : y + size + 8;
     info.style.transform = `translate(${Math.round(left + leftOff)}px, ${Math.round(top + topOff)}px)`;
   }
@@ -1287,11 +1324,16 @@
     const dpr = window.devicePixelRatio || 1;
     const first = w === 0;
     layoutBuild(); // it can add a row to the header
-    botOff = bar.offsetHeight;
+    const side = sideBar.matches && !wide.matches; // a phone on its side: the controls stand down the right-hand edge
+    botOff = side ? 0 : bar.offsetHeight;
     leftEl.style.top = rightEl.style.top = '0px'; leftEl.style.bottom = rightEl.style.bottom = botOff + 'px';
     leftOff = wide.matches ? leftEl.offsetWidth : 0;
-    const nw = Math.max(50, window.innerWidth - leftOff - (wide.matches ? rightEl.offsetWidth : 0)), nh = Math.max(50, window.innerHeight - botOff);
-    canvas.style.top = topOff + 'px'; canvas.style.height = nh + 'px'; canvas.style.left = leftOff + 'px'; canvas.style.width = nw + 'px';
+    sw = Math.max(50, window.innerWidth - leftOff - (side ? bar.offsetWidth : 0) - (wide.matches ? rightEl.offsetWidth : 0)); sh = Math.max(50, window.innerHeight - botOff);
+    canvas.style.top = topOff + 'px'; canvas.style.height = sh + 'px'; canvas.style.left = leftOff + 'px'; canvas.style.width = sw + 'px';
+    // the board's long side lies along the screen's; on a phone, which way it was turned says which way the board turns
+    const ang = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : (window.orientation || 0);
+    rot = sw > sh ? (ang === 270 || ang === -90 ? 3 : 1) : 0;
+    const nw = rot ? sh : sw, nh = rot ? sw : sh;
     if (first) {
       ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
     }
@@ -1300,12 +1342,8 @@
     maxSize = Math.max(10, Math.min(w, h) / 40);
     minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
     size = first ? minSize : Math.min(maxSize, Math.max(minSize, size));
-    const mw = mini.clientWidth, mh = mini.clientHeight;
-    mini.width = Math.round(mw * dpr); mini.height = Math.round(mh * dpr);
-    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = Math.round(sw * dpr);
+    canvas.height = Math.round(sh * dpr);
     draw();
   }
 
@@ -1370,6 +1408,7 @@
     placePop();
     clampView();
     drawMini();
+    boardTransform();
     ctx.fillStyle = '#111';
     ctx.fillRect(0, 0, w, h);
     const dx = SQRT3 * size, dy = 1.5 * size;
@@ -1407,6 +1446,7 @@
       // Zoomed far out: too many hexes to visit one by one, so flood the board and
       // draw only the circles and roads, site by site.
       ctx.drawImage(terrainImg, ox - edgeX - size, oy - edgeY - size, 2 * (edgeX + size), 2 * (edgeY + size));
+      if (size >= 1.6) for (const [i, j] of [...nodeList, ...waterList]) tileIcon(tileOf(i, j), ox + dx * SPACING * (i + j / 2), oy + dy * SPACING * j);
       const sx = dx * SPACING, sy = dy * SPACING;
       const jMin = Math.floor(-oy / sy) - 2, jMax = Math.ceil((h - oy) / sy) + 2;
       for (let j = jMin; j <= jMax; j++) {
@@ -1456,7 +1496,7 @@
       if (/^[lc]\d|^road/.test(t) && paths[t]) { ctx.lineWidth = Math.max(1, size * .16); ctx.strokeStyle = COLORS[t]; for (const p of paths[t]) ctx.stroke(p); } // and the hairline gaps between its hexes are closed, so the casing runs round the outside only
       if (t === 'water' && size >= 5) for (const [i, j] of [...nodeList, ...waterList]) { // close in, every node's tile is stamped over the land and the sea
         const x = ox + dx * SPACING * (i + j / 2), y = oy + dy * SPACING * j, reach = PATCH * size;
-        if (x > -reach && x < w + reach && y > -reach && y < h + reach) drawPatch(ctx, tileOf(i, j), x, y, size);
+        if (x > -reach && x < w + reach && y > -reach && y < h + reach) { drawPatch(ctx, tileOf(i, j), x, y, size); tileIcon(tileOf(i, j), x, y); }
       }
     }
     // Shipping lanes: dashed legs from waypoint to waypoint, in the road shade of the port they lead to;
@@ -1508,7 +1548,7 @@
         ctx.font = `700 ${Math.max(7, Math.round(R * (num > 9 ? 1.05 : 1.3)))}px ui-monospace, Menlo, monospace`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#15181d';
-        ctx.fillText(num, x, ny + R * .08);
+        upright(x, ny, () => ctx.fillText(num, 0, R * .08));
       }
     }
     // a settlement wears its size: a white house, towers, a skyline or a crown, on the corner it stands on
@@ -1517,8 +1557,8 @@
       const x = ox + s.x * size, y = oy + s.y * size;
       if (x < -40 || x > w + 40 || y < -40 || y > h + 40) continue;
       const g = tierGlyphs[s.tier] || (tierGlyphs[s.tier] = new Path2D(TIER_GLYPH[s.tier])), hgt = (s.tier ? 2.6 : 2.2) * size;
-      ctx.save(); ctx.translate(x - hgt / 2, y - hgt / 2); ctx.scale(hgt / 24, hgt / 24);
-      ctx.lineJoin = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = '#05070a'; ctx.stroke(g); ctx.fillStyle = '#fff'; ctx.fill(g); ctx.restore();
+      upright(x, y, () => { ctx.translate(-hgt / 2, -hgt / 2); ctx.scale(hgt / 24, hgt / 24);
+        ctx.lineJoin = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = '#05070a'; ctx.stroke(g); ctx.fillStyle = '#fff'; ctx.fill(g); });
     }
     // Names under the settlements. Capitals and metros always; cities and villages as you zoom in.
     // Bigger places are placed first and a name that would run into one already placed is left out.
@@ -1526,8 +1566,8 @@
     const taken = [];
     for (const s of labelOrder) {
       if (size < LABEL_MIN[s.tier]) break; // the rest are smaller still
-      const x = ox + s.x * size, y = oy + s.y * size + (1.5 * (1 + s.tier) + 1) * size + 2;
-      if (x < -80 || x > w + 80 || y < -20 || y > h) continue;
+      const bx0 = ox + s.x * size, by0 = oy + s.y * size, off = (1.5 * (1 + s.tier) + 1) * size + 2, [x, y0] = toScreen(bx0, by0), y = y0 + off; // laid out as the screen lies
+      if (x < -80 || x > sw + 80 || y < -20 || y > sh) continue;
       const px = s.tier === 3 ? Math.max(11, Math.min(20, size * 2.2)) : s.tier === 2 ? Math.max(9.5, Math.min(16, size * 1.8))
         : s.tier === 1 ? Math.max(9, Math.min(14, size * 1.5)) : Math.max(8.5, Math.min(12, size * 1.2));
       ctx.font = `${s.tier >= 2 ? 700 : s.tier === 1 ? 600 : 400} ${px}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
@@ -1535,8 +1575,8 @@
       const box = [x - half, y, x + half, y + px + 1];
       if (taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
       taken.push(box);
-      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,16,.85)'; ctx.strokeText(name, x, y);
-      ctx.fillStyle = s.owner ? shade(COLORS['c' + s.owner], .6) : '#aeb6c2'; ctx.fillText(name, x, y);
+      upright(bx0, by0, () => { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,12,16,.85)'; ctx.strokeText(name, 0, off);
+        ctx.fillStyle = s.owner ? shade(COLORS['c' + s.owner], .6) : '#aeb6c2'; ctx.fillText(name, 0, off); });
     }
     if (focus) { // ring round the settlement picked from the list
       ctx.beginPath(); ctx.arc(ox + focus.x * size, oy + focus.y * size, (1.5 * (1 + focus.tier) + 1) * size + 5, 0, 2 * Math.PI);
@@ -1632,10 +1672,10 @@
     document.getElementById('nodesOut').title = nodeList.length + ' nodes';
   }
   function applySettings() {
-    if (+nodesRange.value !== DENSITY || +boardRange.value !== BW || +waterRange.value !== WATER || +islandsRange.value !== ISLANDS) { bias.clear(); renamed.clear(); } // different settlements
+    if (+nodesRange.value !== DENSITY || +boardRange.value !== BOARD || +waterRange.value !== WATER || +islandsRange.value !== ISLANDS) { bias.clear(); renamed.clear(); } // different settlements
     DENSITY = +nodesRange.value;
-    if (+boardRange.value !== BW) { // new board size: start again from the whole board
-      BW = BH = +boardRange.value;
+    if (+boardRange.value !== BOARD) { // new board size: start again from the whole board
+      BOARD = +boardRange.value; BW = Math.round(BOARD / Math.sqrt(ASPECT)); BH = Math.round(BOARD * Math.sqrt(ASPECT));
       minSize = Math.min(maxSize, (w - 2 * PAD) / (BW + 2), (h - 2 * PAD) / (BH + 2));
       size = minSize; ox = w / 2; oy = h / 2;
       syncSlider();
@@ -2531,7 +2571,7 @@
     hideTip();
     e.preventDefault();
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    zoomAt((e.clientX - leftOff), (e.clientY - topOff), Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)));
+    zoomAt(bx(e), by(e), Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0015)));
   }, { passive: false });
 
   // Drag to pan, pinch to zoom.
@@ -2548,9 +2588,9 @@
   canvas.addEventListener('pointerdown', (e) => {
     hideTip(); canvas.style.cursor = ''; // back to the grabbing hand while pressed
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: (e.clientX - leftOff), y: (e.clientY - topOff) });
+    pointers.set(e.pointerId, { x: bx(e), y: by(e) });
     canvas.classList.add('dragging');
-    tap = pointers.size === 1 ? { x: (e.clientX - leftOff), y: (e.clientY - topOff) } : null;
+    tap = pointers.size === 1 ? { x: bx(e), y: by(e) } : null;
     if (pointers.size === 2) { const s = pinchState(); lastDist = s.dist; lastMid = s.mid; }
   });
 
@@ -2558,20 +2598,20 @@
     const p = pointers.get(e.pointerId);
     if (!p) { // nothing pressed: the mouse is only passing over
       if (e.pointerType !== 'mouse') return;
-      const px = e.clientX - leftOff, py = e.clientY - topOff, hex = hexAt(px, py);
+      const px = bx(e), py = by(e), hex = hexAt(px, py);
       // a pointing hand over anything a click would act on: a marked spot while building, otherwise a settlement or a node
       const hot = placing ? !!spotAt(px, py) : onBoard(hex.q, hex.r) && (!!(cellAt(hex.q, hex.r) || {}).circle || emptyAt(hex.q, hex.r) || (isWater(hex.q, hex.r) && waterNodeAt(hex.q, hex.r)));
       canvas.style.cursor = hot ? 'pointer' : '';
       hoverTip(px, py);
       return;
     }
-    if (tap && Math.hypot((e.clientX - leftOff) - tap.x, (e.clientY - topOff) - tap.y) > 6) tap = null;
+    if (tap && Math.hypot(bx(e) - tap.x, by(e) - tap.y) > 6) tap = null;
     if (pointers.size === 1) {
-      ox += (e.clientX - leftOff) - p.x; oy += (e.clientY - topOff) - p.y;
-      p.x = (e.clientX - leftOff); p.y = (e.clientY - topOff);
+      ox += bx(e) - p.x; oy += by(e) - p.y;
+      p.x = bx(e); p.y = by(e);
       requestDraw();
     } else if (pointers.size === 2) {
-      p.x = (e.clientX - leftOff); p.y = (e.clientY - topOff);
+      p.x = bx(e); p.y = by(e);
       const s = pinchState();
       ox += s.mid.x - lastMid.x; oy += s.mid.y - lastMid.y;
       if (lastDist > 0) zoomAt(s.mid.x, s.mid.y, s.dist / lastDist);
@@ -2588,9 +2628,9 @@
     const wasTap = tap && pointers.has(e.pointerId);
     release(e);
     // a tap on a marked spot builds there; any other tap picks or lets go of a settlement as usual, even mid-build
-    const sp = wasTap && placing && !watch && !viewing && !over ? spotAt(e.clientX - leftOff, e.clientY - topOff) : null;
+    const sp = wasTap && placing && !watch && !viewing && !over ? spotAt(bx(e), by(e)) : null;
     if (sp) place(sp);
-    else if (wasTap) select(hexAt((e.clientX - leftOff), (e.clientY - topOff)));
+    else if (wasTap) select(hexAt(bx(e), by(e)));
     tap = null;
   });
   canvas.addEventListener('pointercancel', release);
@@ -2600,11 +2640,12 @@
   canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); gestureBase = 1; });
   canvas.addEventListener('gesturechange', (e) => {
     e.preventDefault();
-    if (pointers.size < 2) zoomAt((e.clientX - leftOff), (e.clientY - topOff), e.scale / gestureBase);
+    if (pointers.size < 2) zoomAt(bx(e), by(e), e.scale / gestureBase);
     gestureBase = e.scale;
   });
 
   window.addEventListener('resize', () => { resize(); syncSlider(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { resize(); syncSlider(); }, 300)); // some phones report their new size late
   resize();
   syncSlider();
 })();
