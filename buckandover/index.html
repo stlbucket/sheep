@@ -334,6 +334,9 @@
   }
   /* the game log: its button is with the other round ones; Copy is in its header, so it is at hand however long the log is */
   #logCopy { flex: none; height: 38px; padding: 0 14px; font: 600 14px ui-monospace, Menlo, monospace; color: #dbe9fb; background: rgba(140,196,255,.16); border: 1px solid rgba(140,196,255,.5); border-radius: 10px; cursor: pointer; }
+  #logIn { display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px; } #logPaste { flex: 1; min-width: 0; font: 11px/1.4 ui-monospace, Menlo, monospace; color: #dfe6f1; background: #20252d; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; padding: 6px 8px; resize: none; }
+  #logLoad { flex: none; padding: 0 12px; font: 600 13px ui-monospace, Menlo, monospace; color: #dbe9fb; background: rgba(140,196,255,.16); border: 1px solid rgba(140,196,255,.5); border-radius: 8px; cursor: pointer; }
+  #logMsg { margin-bottom: 8px; font-size: 12px; color: #ffd23f; } #logMsg:empty { display: none; }
   #logText { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #dfe6f1; -webkit-user-select: text; user-select: text; }
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
@@ -387,7 +390,7 @@
 </div>
 <div id="build" role="toolbar" aria-label="Build"></div><div id="botSay" role="status"></div></div>
 <div id="earn" role="status"></div>
-<div class="sheet" id="logSheet"><header><h3>Game log</h3><button id="logCopy">Copy</button><button class="x" aria-label="Close">&times;</button></header><div class="body"><pre id="logText"></pre></div></div>
+<div class="sheet" id="logSheet"><header><h3>Game log</h3><button id="logCopy">Copy</button><button class="x" aria-label="Close">&times;</button></header><div class="body"><div id="logIn"><textarea id="logPaste" rows="2" placeholder="Paste a copied log here to play that game again" aria-label="A copied log to replay"></textarea><button id="logLoad">Replay it</button></div><div id="logMsg" role="status"></div><pre id="logText"></pre></div></div>
 <div class="sheet" id="help"><header><h3>How to play</h3><button class="x" aria-label="Close">&times;</button></header><div class="body" id="helpBody"></div></div>
 <aside id="left" aria-label="Factions"></aside>
 <aside id="right">
@@ -1833,6 +1836,12 @@
   // The game log: one line per thing that happens, by a person or the built-in player, from the start of the game.
   // Copy log puts the lot on the clipboard as plain text, to be read back when tuning the rules.
   const glog = [];
+  // The replay record, the last line of a copied log: the seed, the deal and the settings the board comes from, then
+  // every action in order with where on the board it was, the dice of every roll, and every other random draw
+  // (the tape). Pasted back into the log popup, it plays the whole game again, action for action.
+  let rec = null, tapeIn = null;
+  const ev = (...a) => { if (rec) rec.ev.push(a); };
+  const rnd = () => { const n = tapeIn ? (tapeIn.length ? tapeIn.shift() : 0) : Math.floor(Math.random() * 1e4); if (rec) rec.tape.push(n); return n / 1e4; };
   let builtRound = [];            // builds per faction since the last round summary
   const L = (t) => { glog.push(t); };
   // Metrics, for tuning the rules: counted from the first roll and written at the foot of the copied log. For every
@@ -1967,6 +1976,8 @@
   function logStart() {
     glog.length = 0; builtRound = [0, 0, 0, 0, 0, 0, 0]; met = newMetrics(); builtTurn = 0;
     snaps = []; viewing = false; snapKey = ''; shownWater = null; grew = false; paidLog.clear();
+    rec = { v: 1, seed, deal, mode: dealMode, set: { board: +boardRange.value, nodes: +nodesRange.value, water: +waterRange.value, islands: +islandsRange.value, resources: +resRange.value,
+      factions: NF, win: WIN, neutral: +neutralRange.value, enclave: +enclaveRange.value, prod: byLevel ? 'lvl' : 'cum', dice: DICE }, ev: [], tape: [] };
     L(`Buckandoveriv log. ${dealMode === 'start' ? 'New game' : 'Populated board, not a new game'}: board ${BW} (${Math.round(BW / SQRT3)} hexes across), ${NF} factions, ${DICE} dice, water ${WATER}%, islands ${ISLANDS}%, resources ${RES}%.`);
     L('Resource shares: ' + RESOURCES.map((n, k) => `${n} ${RES_SHARE[k]}`).join(', ') + `. Land nodes: ${nodeList.length}, with a resource: ${nodeList.filter(([i, j]) => resourceOf(i, j) >= 0).length}.`);
     L(`Winning score: ${WIN}. The game ends at the end of the round in which a faction reaches it; the highest score then wins.`);
@@ -1984,7 +1995,7 @@
       if (s.owner !== f) continue;
       for (const [ti, tj] of resTiles(s.i, s.j)) { const k = resourceOf(ti, tj), [r, c] = yieldOf(s.tier, k); got.res[k] += r; got.com[k] += c; }
       if (s.tier === 1) got.ppl[0]++; // a worker comes with each city made in the set-up
-      for (const n of biasLevels(s.tier)) { const wts = biasOf(s)[n], u = Math.random(); got.ppl[(n - 1) * 3 + (u < wts[0] ? 0 : u < wts[0] + wts[1] ? 1 : 2)]++; }
+      for (const n of biasLevels(s.tier)) { const wts = biasOf(s)[n], u = rnd(); got.ppl[(n - 1) * 3 + (u < wts[0] ? 0 : u < wts[0] + wts[1] ? 1 : 2)]++; }
     }
     for (const grp of ['res', 'com', 'ppl']) got[grp].forEach((n, k) => { stock[f][grp][k] += n; });
     L(`R${round} ${FACTIONS[f]} starts with ${holdText(got)}`);
@@ -2164,6 +2175,7 @@
   const HARVEST = { name: 'Harvest', cost: '', need: [] };
   function harvest(s) {
     const f = turn; let r = 0, c = 0;
+    ev('h', s.i, s.j);
     gain = Array.from({ length: 7 }, blank);
     for (const [ti, tj] of resTiles(s.i, s.j)) { const k = resourceOf(ti, tj), y = yieldOf(s.tier, k); gain[f].res[k] += y[0]; gain[f].com[k] += y[1]; stock[f].res[k] += y[0]; stock[f].com[k] += y[1]; r += y[0]; c += y[1]; }
     harvested = true;
@@ -2175,6 +2187,7 @@
   const kindName = (grp, k) => grp === 'res' ? RESOURCES[k] : COMMODITY[k];
   const tradable = (f) => [...RESOURCES.map((_, k) => ['res', k]), ...Object.keys(COMMODITY).map(k => ['com', +k])].filter(([grp, k]) => stock[f][grp][k] >= BANK);
   function bankTrade(f, [grp, k], to) {
+    ev('t', grp, k, to);
     stock[f][grp][k] -= BANK; stock[f].res[to]++; met.f[f].trades++;
     L(`R${round} ${FACTIONS[f]} trades ${BANK} ${kindName(grp, k)} for 1 ${RESOURCES[to]}`);
   }
@@ -2228,6 +2241,7 @@
     if (b === HARVEST) { harvest(sp.s); return; }
     if (b.name !== 'Road' && !resTiles(sp.a[0], sp.a[1]).length) return; // nothing is ever settled or grown where there is no resource
     let did;
+    if (b.name === 'Road') ev('r', sp.axis, sp.from[0], sp.from[1], sp.a[0], sp.a[1], sp.b[0], sp.b[1]); else if (b.name === 'Village') ev('v', sp.a[0], sp.a[1]); else ev('u', sp.s.i, sp.s.j, sp.tier);
     if (b.name === 'Road') {
       const road = { type: 'road', a: sp.from, b: [sp.from[0] + AXES[sp.axis][0], sp.from[1] + AXES[sp.axis][1]], owner: f };
       segs.set(skey(sp.axis, sp.from[0], sp.from[1]), road);
@@ -2442,7 +2456,7 @@
   // The whole log as text: every line so far, where each faction stands now, and the measures.
   function logText() {
     const now = []; for (let f = 1; f <= NF; f++) now.push(`== now, round ${round}: ${stateText(f)}`);
-    const lines = [...glog, ...now, ...metricsText()];
+    const lines = [...glog, ...now, ...metricsText(), 'REPLAY ' + JSON.stringify(rec)];
     return [lines.join('\n') + '\n', lines.length];
   }
   async function copyLogTo(btn, label) {
@@ -2461,6 +2475,52 @@
   openLogBtn.addEventListener('click', () => { // opens at the end, where the latest turns are
     openLogBtn.blur(); document.getElementById('earn').style.display = 'none'; document.getElementById('logText').textContent = logText()[0]; openSheet(logSheet);
     const body = logSheet.querySelector('.body'); body.scrollTop = body.scrollHeight;
+  });
+  // Play a game again from a copied log: the board from its seed, deal and settings, then every action in order, with
+  // the dice and the draws it had. Says how it went: the log it makes is checked line for line against the one given.
+  function loadLog(text) {
+    const m = String(text).match(/^REPLAY (\{.*\})\s*$/m);
+    if (!m) return 'No REPLAY line in that text: it was copied before logs could be replayed.';
+    let r; try { r = JSON.parse(m[1]); } catch (e) { return 'The REPLAY line is damaged.'; }
+    if (r.v !== 1 || !r.set || !Array.isArray(r.ev) || !Array.isArray(r.tape)) return 'That REPLAY line is not one this version reads.';
+    stopWatch(); say(''); moves.length = 0;
+    const S = r.set;
+    boardRange.value = S.board; nodesRange.value = S.nodes; waterRange.value = S.water; islandsRange.value = S.islands; resRange.value = S.resources;
+    neutralRange.value = S.neutral; enclaveRange.value = S.enclave; factionsSel.value = S.factions; winInput.value = S.win;
+    document.getElementById('prodMode').value = S.prod; byLevel = S.prod === 'lvl'; document.getElementById('diceMode').value = S.dice; DICE = S.dice;
+    seed = r.seed >>> 0; deal = r.deal; dealMode = r.mode;
+    bias.clear(); renamed.clear(); clearDice();
+    tapeIn = r.tape.slice();
+    let done = 0, bad = '';
+    try {
+      applySettings(); // deals the board and starts the game
+      for (const e of r.ev) {
+        const [t, a, b, c] = e, at = () => siteList.find(x => x.i === a && x.j === b);
+        if (t === 'd') { for (let n = 0; n < DICE; n++) dice[n] = e[1 + n]; showDice(dice, true); produce(dice.slice(0, DICE).reduce((x, v) => x + v, 0)); }
+        else if (t === 'e') endTurn();
+        else if (t === 't') bankTrade(turn, [a, b], c);
+        else if (t === 'h') { const x = at(); if (!x) throw new Error('no settlement to harvest'); harvest(x); }
+        else if (t === 'v') { placing = PLACEABLE[1]; place({ a: [a, b], tier: 0 }); }
+        else if (t === 'u') { const x = at(); if (!x) throw new Error('no settlement to grow'); placing = PLACEABLE[c + 1]; place({ a: [a, b], tier: c, s: x }); }
+        else if (t === 'r') { placing = PLACEABLE[0]; place({ axis: a, from: [b, c], a: [e[4], e[5]], b: [e[6], e[7]] }); }
+        else throw new Error('unknown action ' + t);
+        done++; renderFactions(); // one step of time travel for each
+      }
+    } catch (err) { bad = ` Stopped at action ${done + 1} of ${r.ev.length}: ${err.message}.`; }
+    tapeIn = null;
+    earnBox.style.display = 'none'; clearDice(); renderFactions(); showCounts(); select(null); syncTime(); requestDraw();
+    // the same game makes the same log
+    const all = String(text).split('\n').map(x => x.trim()).filter(Boolean), cut = all.findIndex(x => /^(== now|== metrics|REPLAY )/.test(x));
+    const then = (cut < 0 ? all : all.slice(0, cut)).filter(x => !/^Replay \d/.test(x));
+    let diff = -1; for (let n = 0; n < Math.min(then.length, glog.length) && diff < 0; n++) if (then[n] !== glog[n].trim()) diff = n;
+    return `Replayed ${done} of ${r.ev.length} actions.${bad}` + (bad ? '' : diff < 0 ? ` The log it made matches the one pasted (${Math.min(then.length, glog.length)} lines checked).` : ` Line ${diff + 1} differs: was "${then[diff]}", now "${glog[diff]}".`);
+  }
+  window.loadLog = loadLog;
+  document.getElementById('logLoad').addEventListener('click', () => {
+    const box = document.getElementById('logPaste'), out = document.getElementById('logMsg');
+    if (!box.value.trim()) { out.textContent = 'Paste a copied log in the box first.'; return; }
+    out.textContent = loadLog(box.value); box.value = '';
+    document.getElementById('logText').textContent = logText()[0];
   });
   document.getElementById('logCopy').addEventListener('click', (e) => copyLogTo(e.currentTarget, 'Copy'));
   logSheet.querySelector('.x').addEventListener('click', () => closeSheet(logSheet));
@@ -2481,7 +2541,7 @@
     if (free) { placing = PLACEABLE[2]; spots = spotsFor(placing, turn); }
     else if (siteList.some(s => s.owner === turn && s.tier > 0)) { stock[turn].ppl[0]++; met.f[turn].workers++; } // its cities send a worker
   }
-  function endTurn() { if (hasRolled && !viewing && !over) passTurn(); }
+  function endTurn() { if (hasRolled && !viewing && !over) { ev('e'); passTurn(); } }
   function passTurn() {
     if (hasRolled) turnMetrics(turn);
     turn = turn % NF + 1; turnNo++;
@@ -2572,7 +2632,7 @@
   // The result shows in a small popup that fades out over 4 seconds.
   const earnBox = document.getElementById('earn');
   function produce(total) {
-    rolled = total;
+    rolled = total; ev('d', ...dice.slice(0, DICE));
     const got = []; for (let f = 0; f <= NF; f++) got.push(RESOURCES.map(() => 0));
     const made = got.map(() => RESOURCES.map(() => 0)); // commodities, by the resource they come from
     gain = Array.from({ length: 7 }, blank);
@@ -2582,7 +2642,7 @@
       { const pl = paidLog.get(okey(s.i, s.j)) || [0, 0]; paidLog.set(okey(s.i, s.j), [pl[0] + 1, round]); }
       for (const [ti, tj] of hit) { const k = resourceOf(ti, tj), [r, c] = yieldOf(s.tier, k); got[s.owner][k] += r; made[s.owner][k] += c; }
       // people: one from each of the settlement's bias triangles, the kind picked by the triangle's weights
-      for (const n of biasLevels(s.tier)) { const wts = biasOf(s)[n], u = Math.random(); gain[s.owner].ppl[(n - 1) * 3 + (u < wts[0] ? 0 : u < wts[0] + wts[1] ? 1 : 2)]++; }
+      for (const n of biasLevels(s.tier)) { const wts = biasOf(s)[n], u = rnd(); gain[s.owner].ppl[(n - 1) * 3 + (u < wts[0] ? 0 : u < wts[0] + wts[1] ? 1 : 2)]++; }
     }
     for (let f = 1; f <= NF; f++) {
       gain[f].res = got[f]; gain[f].com = made[f];
