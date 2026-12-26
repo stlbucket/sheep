@@ -134,7 +134,7 @@
   #turnLbl .sc { display: inline-block; margin-right: 7px; padding: 1px 5px; border: 1px solid transparent; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
   #turnLbl .sc.on { border-color: var(--fc); }
   #turnLbl .sc .sw { margin-right: 3px; }
-  #turnLbl b { margin-left: 3px; }
+  #turnLbl b { margin-left: 3px; } #turnLbl .rs { display: none; }
   #turnLbl .goal { display: inline-block; white-space: nowrap; line-height: 1.3; margin: 0 9px 0 2px; padding: 1px 7px; border: 1px solid #ffd23f; border-radius: 6px; color: #ffd23f; } #turnLbl .goal b { margin-left: 2px; }
   #turnLbl { margin-left: auto; align-self: center; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 480px) { #dice { gap: 5px; } #dice svg { width: 28px; height: 28px; } #roll, #done { padding: 0 7px; font-size: 13px; margin-left: 0; } #diceSum, #turnLbl .rw { display: none; } }
@@ -279,29 +279,38 @@
   /* A phone on its side: the controls stand down one edge, as wide as the upright strip is tall, and the board has the rest.
      They stand on the right unless Controls in Settings says left. */
   @media (orientation: landscape) and (max-height: 500px) and (max-width: 1099px) {
-    #bar { top: 0; bottom: 0; left: auto; right: 0; width: calc(118px + env(safe-area-inset-right)); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px;
+    #bar { top: 0; bottom: 0; left: auto; right: 0; width: calc(118px + env(safe-area-inset-right)); flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 3px;
       overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-      padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid rgba(255,255,255,.18); }
+      padding: calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 8px; border-top: 0; border-left: 1px solid rgba(255,255,255,.18); }
     #bar::-webkit-scrollbar { display: none; }
     body.ctlLeft #bar { left: 0; right: auto; width: calc(118px + env(safe-area-inset-left)); padding-left: calc(8px + env(safe-area-inset-left)); padding-right: 8px; border-left: 0; border-right: 1px solid rgba(255,255,255,.18); }
     #bar:has(#build.below) { flex-wrap: nowrap; }
-    #ctl { flex: none; gap: 4px; }
-    #turnLbl { white-space: normal; font-size: 11px; line-height: 1.4; } #turnLbl .sc { margin-right: 3px; padding: 0 3px; } #turnLbl .goal { margin: 0 4px 0 0; padding: 0 5px; }
-    #time { flex: 1 1 100%; flex-wrap: wrap; height: auto; gap: 3px; } #time input { order: -1; flex: 1 1 100%; height: 20px; } #time button { flex: 1 1 0; height: 24px; }
-    #dice { flex: 1 1 100%; flex-wrap: wrap; } #roll, #done { flex: 1 1 45%; height: 26px; padding: 0; } #diceSum { display: none; }
-    #bar .ib { width: 22px; height: 26px; }
-    #newGame, #replay { flex: 1 1 auto; height: 26px; padding: 0 4px; }
+    #ctl { flex: none; gap: 3px 4px; }
+    /* two short lines: the scores, then whose turn with the target (starred) at its right. Round and turn go to R and T. */
+    #turnLbl { white-space: normal; font-size: 11px; line-height: 1.4; } #turnLbl .sc { margin-right: 3px; padding: 0 3px; }
+    #turnLbl .rw { display: none; } #turnLbl .rs { display: inline; } #turnLbl .tw { display: none; } #turnLbl .goal { float: right; margin: 0; padding: 0 4px; } #turnLbl > b { margin-left: 0; }
+    /* the slider between its two steps; Live shows only while looking back */
+    #time { flex: 1 1 100%; flex-wrap: wrap; height: auto; gap: 3px; } #time input { flex: 1 1 30px; min-width: 30px; height: 24px; } #dice svg { width: 25px; height: 25px; } #time button { flex: none; width: 22px; min-width: 0; height: 24px; padding: 0; }
+    #time #timeLive { flex: 1 1 100%; } #time #timeLive:disabled { display: none; }
+    /* Roll and Done are never both live: whichever is takes the room beside the dice */
+    #dice { flex: 1 1 100%; flex-wrap: wrap; min-height: 25px; } #roll, #done { flex: 1 1 31px; height: 25px; padding: 0; } #roll:disabled, #done:disabled { display: none; } #diceSum { display: none; }
+    #bar .ib { width: 22px; height: 25px; }
+    #newGame, #replay { flex: 1 1 auto; height: 25px; padding: 0 4px; }
     #watchCtl { flex: 1 1 100%; flex-wrap: wrap; gap: 4px; }
-    #watchCtl button, #watchCtl select { flex: 1 1 0; height: 26px; padding: 0 2px; border-left-width: 1px; border-radius: 8px; }
+    #watchCtl button, #watchCtl select { flex: 1 1 0; height: 25px; padding: 0 2px; border-left-width: 1px; border-radius: 8px; }
     #watchCtl > :first-child, #watchCtl > :last-child { border-radius: 8px; }
     #watchCtl #watchSpeed { flex: 1 1 100%; max-width: none; }
-    #build.below { margin-top: 0; justify-content: flex-start; }
-    #build.below button { flex: 1 1 100%; flex-flow: row wrap; align-items: center; justify-content: space-between; height: auto; min-height: 26px; padding: 2px 6px; }
-    #build button b { font-size: 12px; } #build .tl { flex: 1 1 100%; }
+    /* the builds two abreast, each with its cost under its name */
+    #build.below { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 4px; margin-top: 0; height: auto; }
+    #build.below button { min-width: 0; height: auto; min-height: 26px; padding: 2px 3px; gap: 2px; overflow: hidden; }
+    #build.below button[data-b="t"] { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; min-height: 24px; padding: 0 6px; }
+    #build button b { font: 700 11px system-ui, sans-serif; } #build button span { flex-wrap: wrap; row-gap: 1px; font: 9px system-ui, sans-serif; }
+    #build button .sw { width: 7px; height: 7px; margin-right: 1px; } #build button i { margin: 0 2px 0 0; font-size: 8px; }
+    #build .tl, #build .hint, #build .free { grid-column: 1 / -1; font: 11px/1.35 system-ui, sans-serif; }
     #botSay { position: fixed; left: auto; right: calc(126px + env(safe-area-inset-right)); bottom: 8px; transform: none; max-width: 60vw; }
     body.ctlLeft #botSay { right: auto; left: calc(126px + env(safe-area-inset-left)); }
     #build .hint { position: static; transform: none; white-space: normal; }
-    #build .free { display: block; white-space: normal; height: auto; padding: 4px 6px; line-height: 1.35; }
+    #build .free { display: block; white-space: normal; height: auto; padding: 4px 6px; }
     #earn { left: calc((100vw - 118px) / 2); max-width: calc(100vw - 138px); max-height: 96vh; overflow: hidden; }
     body.ctlLeft #earn { left: calc((100vw + 118px) / 2); }
   }
@@ -1970,9 +1979,9 @@
     const col = COLORS['c' + turn];
     { const fl = []; for (let f = 1; f <= NF; f++) fl.push(f); // every faction's score, then whose turn it is and which
       document.getElementById('turnLbl').innerHTML = '<span class="dim rw">score </span>' + fl.map(f => `<span class="sc${f === turn ? ' on' : ''}" style="--fc:${COLORS['c' + f]}" title="${FACTIONS[f]}: ${plural(scoreOf(f), 'point')}"><span class="sw" style="background:${COLORS['c' + f]}"></span>${scoreOf(f)}</span>`).join('')
-        + `<span class="goal" title="The winning score. The game ends at the end of the round in which a faction reaches it.">to win <b>${WIN}</b></span>`
+        + `<span class="goal" title="The winning score. The game ends at the end of the round in which a faction reaches it."><span class="tw">to win </span><span class="rs">&#9733;</span><b>${WIN}</b></span>`
         + (over && !viewing ? `<b style="color:${COLORS['c' + over.who[0]]}">${over.who.map(f => FACTIONS[f]).join(' &amp; ')} won</b> <span class="dim"><span class="rw">in round </span>${over.round}</span>`
-          : `<b style="color:${col}">${FACTIONS[turn]}</b> <span class="dim"><span class="rw">round </span>${round}<span class="rw"> &middot; turn ${turnNo}</span></span>`); }
+          : `<b style="color:${col}">${FACTIONS[turn]}</b> <span class="dim"><span class="rw">round </span><span class="rs">R</span>${round}<span class="rw"> &middot; turn ${turnNo}</span><span class="rs"> &middot; T${turnNo}</span></span>`); }
     const fs = []; for (let f = 1; f <= NF; f++) fs.push(f);
     const sum = (a) => a.reduce((t, n) => t + n, 0);
     const tally = fs.map(() => [0, 0, 0, 0]);
