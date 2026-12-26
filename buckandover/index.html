@@ -17,7 +17,7 @@
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* iPhone Safari otherwise enlarges some blocks of text and not others */
   #c { position: fixed; left: 0; display: block; width: 100vw; touch-action: none; cursor: grab; }
   #c.dragging { cursor: grabbing; }
-  #mini { flex: none; width: 120px; height: 120px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; touch-action: none; cursor: pointer; }
+  #mini { display: none; flex: none; width: 120px; height: 120px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; touch-action: none; cursor: pointer; }
   #info, #tip { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap;
     background: rgba(17,17,17,.92); color: #eee; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
     padding: 8px 10px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
@@ -42,9 +42,9 @@
   #tip dt { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: #8b95a5; align-self: center; }
   #tip dd { margin: 0; display: flex; align-items: baseline; gap: 12px; } #tip dd b { font-size: 14px; } #tip dd .pc { margin-left: auto; }
   /* sticky header: overview on the left, zoom filling the rest; the board starts below it */
-  #bar { position: fixed; left: 0; right: 0; top: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px;
-    padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
-    background: #111; border-bottom: 1px solid rgba(255,255,255,.18); }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px;
+    padding: 6px calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    background: #111; border-top: 1px solid rgba(255,255,255,.18); }
   #ctl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: #cfd8e6; font: 11px/1 ui-monospace, Menlo, monospace; }
   .opt { display: flex; align-items: center; gap: 6px; padding: 0 9px; height: 18px; }
   .opt span { flex: none; width: 52px; }
@@ -105,7 +105,7 @@
   #watchCtl select { padding: 0 6px; background: #20252d; }
   #watchCtl button:hover { color: #fff; }
   #watch[aria-pressed="true"] { background: rgba(61,220,151,.2); color: #dcf7ea; border-color: rgba(61,220,151,.6); }
-  #botSay { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); display: none; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 12px;
+  #botSay { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); display: none; max-width: 92vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 12px;
     background: rgba(17,19,23,.94); border: 1px solid var(--fc, rgba(255,255,255,.3)); border-radius: 9px; color: #e8edf5; font: 12px/1.4 ui-monospace, Menlo, monospace; }
   #botSay b { color: var(--fc); margin-right: 6px; }
   #resSum ol { margin: 4px 0 0; padding: 0; list-style: none; } #resSum li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #cfd8e6; } #resSum li:first-child { color: #fff; }
@@ -238,7 +238,7 @@
   #build button[aria-pressed="true"] { border-color: var(--fc); box-shadow: inset 0 0 0 1px var(--fc); background: rgba(255,255,255,.12); }
   #build button:disabled { opacity: .42; cursor: default; }
   #build button:focus-visible { outline: 2px solid #8cc4ff; outline-offset: 1px; }
-  #build .hint { position: absolute; left: 50%; top: calc(100% + 16px); transform: translateX(-50%); white-space: nowrap; padding: 4px 10px; background: rgba(17,19,23,.94); border: 1px solid var(--fc); border-radius: 9px; }
+  #build .hint { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%); white-space: nowrap; padding: 4px 10px; background: rgba(17,19,23,.94); border: 1px solid var(--fc); border-radius: 9px; }
   #build .free { display: flex; align-items: center; box-sizing: border-box; height: 38px; padding: 0 12px; border: 1px solid var(--fc); border-radius: 9px; white-space: nowrap; }
   #build .tl { white-space: nowrap; color: #aab4c3; padding: 0 2px; }
   #build .won { border-width: 2px; font-weight: 700; background: rgba(255,210,63,.1); }
@@ -259,6 +259,23 @@
   #earn .rc.cm { margin-top: 4px; }
   #earn .rc.zero { opacity: .28; font-weight: 400; }
   /* settings sits below the header and is see-through, so the board and overview show the effect of each change */
+  /* The controls are a compact strip along the bottom of the screen, under the board. */
+  #bar .ib, #newGame, #replay, #watchCtl button, #watchCtl select, #roll, #done { height: 30px; }
+  #bar .ib { width: 30px; border-radius: 8px; font-size: 16px; } #bar .ib svg { width: 18px; height: 18px; }
+  #newGame, #replay, #watchCtl button, #watchCtl select { font-size: 12px; border-radius: 8px; }
+  #watchCtl > :first-child { border-radius: 8px 0 0 8px; } #watchCtl > :last-child { border-radius: 0 8px 8px 0; } #watchCtl button { border-radius: 0; }
+  #btns, #dice { padding-top: 0; } #dice svg { width: 30px; height: 30px; } #time { margin-top: 0; }
+  #ctl { gap: 4px; }
+  @media (max-width: 700px) {
+    #zoom { display: none; } /* pinch zooms on a phone */
+    #ctl { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 5px; }
+    #btns { display: contents; }
+    #turnLbl { order: -2; flex: 1 1 100%; text-align: left; font-size: 12px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #dice { order: -1; flex: none; gap: 4px; } #dice svg { width: 26px; height: 26px; } #roll, #done { padding: 0 8px; font-size: 13px; margin-left: 0; }
+    #time { order: -1; flex: 1 1 130px; min-width: 0; gap: 3px; height: 30px; } #time input { min-width: 30px; } #time output { display: none; } #time button { height: 26px; padding: 0 5px; min-width: 22px; }
+    #bar .ib { width: 28px; } #newGame, #replay { padding: 0 6px; } #watch, #watchStep { padding-left: 6px; padding-right: 6px; } #watchSpeed { padding: 0 2px; max-width: 74px; }
+    #build button { height: 34px; } #build .free { height: 30px; }
+  }
   #settings { background: rgba(17,17,17,.3); text-shadow: 0 0 3px #000, 0 0 6px #000; }
   #settings header { background: rgba(17,17,17,.55); padding-top: 10px; }
   #settings .opt { height: 44px; padding: 0; gap: 10px; font-size: 14px; max-width: 520px; }
@@ -300,7 +317,7 @@
 <button class="ib" id="openList" aria-label="Settlements by faction"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><circle cx="4" cy="6" r="2"/><circle cx="4" cy="12" r="2"/><circle cx="4" cy="18" r="2"/><rect x="9" y="5" width="13" height="2" rx="1"/><rect x="9" y="11" width="13" height="2" rx="1"/><rect x="9" y="17" width="13" height="2" rx="1"/></svg></button>
 <button class="ib" id="regen" aria-label="New board"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3.5v5h-5"/></svg></button>
 <button class="ib" id="openHelp" aria-label="How to play" title="How to play, and how scoring works"><b>?</b></button>
-<button id="newGame" title="Start a game on this board: three villages each, no roads">New game</button>
+<button id="newGame" title="Start a game on this board: three villages each, no roads">New</button>
 <button id="replay" title="Play this game again: the same board and the same starting villages, with new dice, to see whether it unfolds differently" disabled>Replay</button>
 <span id="watchCtl"><button id="watch" title="Let the built-in player take every faction's turns, one action at a time" aria-pressed="false">Watch</button><button id="watchStep" title="Have the built-in player make just the next action">Step</button><select id="watchSpeed" aria-label="Watch speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></span>
 <span id="turnLbl"></span>
@@ -814,7 +831,8 @@
   let selected = null;    // {q, r} of the clicked hex
   const info = document.getElementById('info');
   const bar = document.getElementById('bar');
-  let topOff = 0;         // height of the header; the board canvas starts below it
+  let topOff = 0;         // where the board canvas starts: the top of the screen, since the controls sit along the bottom
+  let botOff = 0;         // height of the strip of controls under the board
   let leftOff = 0;        // width of the left panel; the board canvas starts to the right of it
   const leftEl = document.getElementById('left'), rightEl = document.getElementById('right');
   const wide = window.matchMedia('(min-width: 1100px)'); // desktop: side panels showing
@@ -1269,10 +1287,10 @@
     const dpr = window.devicePixelRatio || 1;
     const first = w === 0;
     layoutBuild(); // it can add a row to the header
-    topOff = bar.offsetHeight;
-    leftEl.style.top = rightEl.style.top = topOff + 'px';
+    botOff = bar.offsetHeight;
+    leftEl.style.top = rightEl.style.top = '0px'; leftEl.style.bottom = rightEl.style.bottom = botOff + 'px';
     leftOff = wide.matches ? leftEl.offsetWidth : 0;
-    const nw = Math.max(50, window.innerWidth - leftOff - (wide.matches ? rightEl.offsetWidth : 0)), nh = Math.max(50, window.innerHeight - topOff);
+    const nw = Math.max(50, window.innerWidth - leftOff - (wide.matches ? rightEl.offsetWidth : 0)), nh = Math.max(50, window.innerHeight - botOff);
     canvas.style.top = topOff + 'px'; canvas.style.height = nh + 'px'; canvas.style.left = leftOff + 'px'; canvas.style.width = nw + 'px';
     if (first) {
       ox = nw / 2; oy = nh / 2; size = Math.min(22, Math.max(9, Math.min(nw, nh) / 45));
@@ -1307,6 +1325,7 @@
   // Overview: the whole board, its sixteen panes, and a frame round the part on screen.
   function drawMini() {
     const mw = mini.clientWidth, mh = mini.clientHeight, k = mw / BW;
+    if (!mw) return; // the overview is not shown
     mctx.clearRect(0, 0, mw, mh);
     mctx.drawImage(terrainImg, 0, 0, mw, mh);
     mctx.fillStyle = 'rgba(10,12,16,.35)'; // dimmed a little so the dots stand out
@@ -2142,7 +2161,7 @@
     if (over && !viewing) { // the game is won: the header says so, where the builds were
       buildEl.style.display = 'flex'; buildEl.style.setProperty('--fc', COLORS['c' + over.who[0]]);
       buildEl.innerHTML = `<span class="free won"><b>${over.who.map(f => FACTIONS[f]).join(' and ')}</b>${over.who.length > 1 ? 'share the win' : 'wins'} with ${over.score} points in round ${over.round} &middot; Replay or New game to play again</span>`;
-      layoutBuild(); if (w && bar.offsetHeight !== topOff) { resize(); syncSlider(); }
+      layoutBuild(); if (w && bar.offsetHeight !== botOff) { resize(); syncSlider(); }
       return;
     }
     buildEl.style.display = (hasRolled || free) && !watch && !viewing ? 'flex' : 'none';
@@ -2168,7 +2187,7 @@
         + (placing ? `<span class="hint">Tap a marked ${placing.name === 'Road' ? 'route' : 'place'}. Esc or ${placing.name} again to cancel.</span>` : '');
     } else buildEl.innerHTML = '';
     layoutBuild();
-    if (w && bar.offsetHeight !== topOff) { resize(); syncSlider(); } // the header gained or lost a row
+    if (w && bar.offsetHeight !== botOff) { resize(); syncSlider(); } // the header gained or lost a row
   }
   // Level with the dice and centered in the header, or just clear of the dice if that is further right. If it would
   // run off the end of the header it goes on a row of its own instead.
